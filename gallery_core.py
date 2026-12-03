@@ -4040,7 +4040,9 @@ def ba_random_draw(count):
     if not chars:
         return {"ok": False, "error": "ba_roster.json が空か見つかりません"}
     base = load_anima_base()
-    prefix = base["positive_prefix"]
+    # BAキャラは生徒のため、BAモードでは正本 prefix から nsfw トークンだけを除外する
+    # (anima_base.json 自体は他用途向けに変更しない)。
+    prefix = ", ".join(t for t in (x.strip() for x in base["positive_prefix"].split(",")) if t and t != "nsfw")
     postfix = base["positive_postfix"]
     negative = base["negative"]
     jobs = []
