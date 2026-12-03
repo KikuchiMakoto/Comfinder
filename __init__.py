@@ -232,6 +232,23 @@ async def api_settings_save(request):
     return _json(r, 200 if r.get("ok") else 400)
 
 
+@PromptServer.instance.routes.get(P + "/api/anima_base")
+async def api_anima_base(request):
+    return _json(G.load_anima_base())
+
+
+@PromptServer.instance.routes.post(P + "/api/anima_base")
+async def api_anima_base_save(request):
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    r = G.save_anima_base(data, actor="comfinder")
+    return _json(r, 200 if r.get("ok") else 400)
+
+
 # ---------------------------------------------------------------------------
 # Queue view / control (ComfyUI's own queue is the source of truth)
 # ---------------------------------------------------------------------------

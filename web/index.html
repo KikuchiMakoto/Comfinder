@@ -157,6 +157,7 @@
   #genProgImg{display:none; width:100%; border-radius:6px; margin-top:8px}
   .gen-fav-row{display:flex; flex-wrap:wrap; gap:6px; margin:2px 0 4px}
   .gfav-chip{border:1px solid var(--line); background: var(--bg); color: var(--txt); border-radius:999px; padding:4px 10px; font-size:12.5px; cursor:pointer}
+  .gbase-lock{opacity:.72; cursor:default}
   .gen-fav-empty{font-size:12px; color: var(--dim)}
   .gtpl-group{display:flex; flex-wrap:wrap; gap:6px; align-items:center; width:100%}
   .gtpl-cat{font-size:11px; color: var(--dim); min-width:52px}
@@ -1394,6 +1395,28 @@
         <input id="genLibSearch" class="gen-input" data-i18n-ph="genLibSearchPh" placeholder="検索（名前・本文・タグ）">
         <div id="genLibList"><div class="empty" data-i18n="loading">読み込み中…</div></div>
       </div>
+      <div class="gen-sec" id="genBaseSec">
+        <div class="gen-sec-head">
+          <h3 data-i18n="genBaseTitle">ベースプロンプト（Anima）</h3>
+          <span class="spacer"></span>
+          <button class="iconbtn" id="genBaseApply" type="button" data-i18n="genBaseApply">生成欄へ反映</button>
+          <button class="iconbtn primary" id="genBaseSave" type="button" data-i18n="genBaseSave">保存</button>
+        </div>
+        <div class="gen-note" data-i18n="genBaseNote">正本は anima_base.json（CLI anima-base と共通）。ベースネガティブは削除できません（追加のみ可）。</div>
+        <label class="gen-lbl" data-i18n="genBasePrefix">Positive 前置（prefix）</label>
+        <textarea id="genBasePrefix" class="gen-text" rows="2"></textarea>
+        <label class="gen-lbl" data-i18n="genBasePostfix">Positive 後置（postfix）</label>
+        <textarea id="genBasePostfix" class="gen-text" rows="2"></textarea>
+        <label class="gen-lbl" data-i18n="genBaseNegBase">Negative ベース（固定・削除不可）</label>
+        <div id="genBaseNegBase" class="gen-fav-row"></div>
+        <label class="gen-lbl" data-i18n="genBaseNegExtra">Negative 追加分</label>
+        <div id="genBaseNegExtra" class="gen-fav-row"></div>
+        <div class="gen-row-end">
+          <input id="genBaseNegAdd" class="gen-input" data-i18n-ph="genBaseNegAddPh" placeholder="追加タグ（カンマ区切り）">
+          <button class="iconbtn" id="genBaseNegAddBtn" type="button" data-i18n="genBaseAdd">追加</button>
+        </div>
+        <div class="gen-note" id="genBaseStatus"></div>
+      </div>
       <div class="gen-sec">
         <div class="gen-sec-head">
           <h3 data-i18n="genQueueTitle">キュー</h3>
@@ -1796,7 +1819,7 @@
 // ---------- 国际化（中文 / English） ----------
 const I18N = {
   ja: {
-    title: "Comfinder", subSwipe: "スワイプ仕分け", subComfy: "ギャラリー", subGen: "生成", genQueueTitle: "キュー", genRunning: "実行中", genPending: "待機", genFront: "先頭へ", genInterrupt: "中断", genInterruptConfirm: "実行中のジョブを中断しますか？", genClearAll: "全消去", genClearConfirm: "待機中のジョブをすべて消去しますか？", genClearNote: "全消去は待機中のみ（実行中は含まれません）", genDeleteSel: "選択を削除", genRefresh: "更新", genQueueEmpty: "キューは空です", genShuffle: "シャッフル", genShuffleUndo: "元に戻す", genShuffleConfirm: "待機中の {n} 件をシャッフルしますか？", genPromptTitle: "プロンプト", genLibNew: "新規", genLibSave: "ライブラリに保存", genNamePh: "名前（ライブラリ保存用）", genPositive: "Positive", genNegative: "Negative", genCopy: "コピー", genTagsPh: "タグ（カンマ区切り）", genLibTitle: "Prompt Library", genFavOnly: "お気に入りのみ", genLibSearchPh: "検索（名前・本文・タグ）", genLibLoad: "読込", genLibDeleteConfirm: "このライブラリ項目を削除しますか？", genLibEmpty: "ライブラリは空です", genLibNeedName: "名前を入力してください", genRecipe: "レシピ", genSize: "サイズ", genCount: "枚数", genSubmit: "生成", genSubmitFront: "先頭で生成", genSubmitted: "{n}件投入しました", genSeedPh: "ランダム", genProgRunning: "生成中…", genProgDone: "完了", genProgError: "エラー", genFavArtists: "お気に入り作家", genFavEmpty: "（作家一覧で★を付けるとここに出ます）", genFavDup: "既に入っています", genTplTitle: "タグテンプレート", genTplEmpty: "（未登録）", genTplAdd: "現在のPositiveをテンプレート登録", genTplAllDup: "全部すでにあります", genTplInserted: "{n}件挿入しました", genTplNeedTags: "Positiveが空です", genTplNamePrompt: "テンプレート名", genTplDeleteConfirm: "このテンプレートを削除しますか？", backupLabel: "バックアップ", backupNote: "設定・ライブラリ・評価など", backupExport: "書き出し", backupImport: "読み込み", backupImportConfirm: "現在の設定を上書きします。読み込みますか？（復元前の状態は自動でスナップショット保存されます）", backupRestored: "{n}項目を復元しました", subWebui: "WebUI 画像", subFav: "お気に入り",
+    title: "Comfinder", subSwipe: "スワイプ仕分け", subComfy: "ギャラリー", subGen: "生成", genQueueTitle: "キュー", genRunning: "実行中", genPending: "待機", genFront: "先頭へ", genInterrupt: "中断", genInterruptConfirm: "実行中のジョブを中断しますか？", genClearAll: "全消去", genClearConfirm: "待機中のジョブをすべて消去しますか？", genClearNote: "全消去は待機中のみ（実行中は含まれません）", genDeleteSel: "選択を削除", genRefresh: "更新", genQueueEmpty: "キューは空です", genShuffle: "シャッフル", genShuffleUndo: "元に戻す", genShuffleConfirm: "待機中の {n} 件をシャッフルしますか？", genPromptTitle: "プロンプト", genBaseTitle: "ベースプロンプト（Anima）", genBaseNote: "正本は anima_base.json（CLI anima-base と共通）。ベースネガティブは削除できません（追加のみ可）。", genBasePrefix: "Positive 前置（prefix）", genBasePostfix: "Positive 後置（postfix）", genBaseNegBase: "Negative ベース（固定・削除不可）", genBaseNegExtra: "Negative 追加分", genBaseNegAddPh: "追加タグ（カンマ区切り）", genBaseAdd: "追加", genBaseSave: "保存", genBaseApply: "生成欄へ反映", genBaseSaved: "保存しました", genBaseApplied: "生成欄へ反映しました", genBaseNone: "（なし）", genLibNew: "新規", genLibSave: "ライブラリに保存", genNamePh: "名前（ライブラリ保存用）", genPositive: "Positive", genNegative: "Negative", genCopy: "コピー", genTagsPh: "タグ（カンマ区切り）", genLibTitle: "Prompt Library", genFavOnly: "お気に入りのみ", genLibSearchPh: "検索（名前・本文・タグ）", genLibLoad: "読込", genLibDeleteConfirm: "このライブラリ項目を削除しますか？", genLibEmpty: "ライブラリは空です", genLibNeedName: "名前を入力してください", genRecipe: "レシピ", genSize: "サイズ", genCount: "枚数", genSubmit: "生成", genSubmitFront: "先頭で生成", genSubmitted: "{n}件投入しました", genSeedPh: "ランダム", genProgRunning: "生成中…", genProgDone: "完了", genProgError: "エラー", genFavArtists: "お気に入り作家", genFavEmpty: "（作家一覧で★を付けるとここに出ます）", genFavDup: "既に入っています", genTplTitle: "タグテンプレート", genTplEmpty: "（未登録）", genTplAdd: "現在のPositiveをテンプレート登録", genTplAllDup: "全部すでにあります", genTplInserted: "{n}件挿入しました", genTplNeedTags: "Positiveが空です", genTplNamePrompt: "テンプレート名", genTplDeleteConfirm: "このテンプレートを削除しますか？", backupLabel: "バックアップ", backupNote: "設定・ライブラリ・評価など", backupExport: "書き出し", backupImport: "読み込み", backupImportConfirm: "現在の設定を上書きします。読み込みますか？（復元前の状態は自動でスナップショット保存されます）", backupRestored: "{n}項目を復元しました", subWebui: "WebUI 画像", subFav: "お気に入り",
     tabSwipe: "スワイプ", tabComfy: "ギャラリー", tabWebui: "WebUI", tabVideo: "動画", tabArtist: "絵師", tabFav: "お気に入り",
     tabArtlib: "絵師DB",
     bnSwipe: "スワイプ", bnGallery: "ギャラリー", bnArtist: "絵師", bnArtlib: "絵師DB", bnFav: "お気に入り",
@@ -1907,7 +1930,7 @@ const I18N = {
     trashLabel: "ゴミ箱", trashEmpty: "ゴミ箱を空にする", trashConfirm: "ゴミ箱の中身を完全に削除しますか？元に戻せません", trashDone: "ゴミ箱を空にしました",
   },
   en: {
-    title: "Comfinder", subSwipe: "Swipe Deck", subComfy: "Gallery", subGen: "Generate", genQueueTitle: "Queue", genRunning: "Running", genPending: "Pending", genFront: "To front", genInterrupt: "Interrupt", genInterruptConfirm: "Interrupt the running job?", genClearAll: "Clear all", genClearConfirm: "Delete all pending jobs?", genClearNote: "Clear affects pending jobs only (not the running job)", genDeleteSel: "Delete selected", genRefresh: "Refresh", genQueueEmpty: "Queue is empty", genShuffle: "Shuffle", genShuffleUndo: "Undo shuffle", genShuffleConfirm: "Shuffle all {n} pending jobs?", genPromptTitle: "Prompt", genLibNew: "New", genLibSave: "Save to library", genNamePh: "Name (for library save)", genPositive: "Positive", genNegative: "Negative", genCopy: "Copy", genTagsPh: "Tags (comma separated)", genLibTitle: "Prompt Library", genFavOnly: "Favorites only", genLibSearchPh: "Search (name, text, tags)", genLibLoad: "Load", genLibDeleteConfirm: "Delete this library entry?", genLibEmpty: "Library is empty", genLibNeedName: "Enter a name first", genRecipe: "Recipe", genSize: "Size", genCount: "Count", genSubmit: "Generate", genSubmitFront: "Generate at front", genSubmitted: "Queued {n} job(s)", genSeedPh: "Random", genProgRunning: "Generating...", genProgDone: "Done", genProgError: "Error", genFavArtists: "Favorite artists", genFavEmpty: "(Star artists in the Artists tab to see them here)", genFavDup: "Already in the prompt", genTplTitle: "Tag templates", genTplEmpty: "(None yet)", genTplAdd: "Register current Positive as template", genTplAllDup: "All tags already present", genTplInserted: "Inserted {n} tag(s)", genTplNeedTags: "Positive is empty", genTplNamePrompt: "Template name", genTplDeleteConfirm: "Delete this template?", backupLabel: "Backup", backupNote: "Settings, library, ratings, etc.", backupExport: "Export", backupImport: "Import", backupImportConfirm: "Overwrite current settings with this backup? (A snapshot of the current state is saved first)", backupRestored: "Restored {n} section(s)", subWebui: "WebUI Images", subFav: "Favorites",
+    title: "Comfinder", subSwipe: "Swipe Deck", subComfy: "Gallery", subGen: "Generate", genQueueTitle: "Queue", genRunning: "Running", genPending: "Pending", genFront: "To front", genInterrupt: "Interrupt", genInterruptConfirm: "Interrupt the running job?", genClearAll: "Clear all", genClearConfirm: "Delete all pending jobs?", genClearNote: "Clear affects pending jobs only (not the running job)", genDeleteSel: "Delete selected", genRefresh: "Refresh", genQueueEmpty: "Queue is empty", genShuffle: "Shuffle", genShuffleUndo: "Undo shuffle", genShuffleConfirm: "Shuffle all {n} pending jobs?", genPromptTitle: "Prompt", genBaseTitle: "Base Prompt (Anima)", genBaseNote: "Canonical file: anima_base.json (shared with the anima-base CLI). Base negative cannot be removed (additions only).", genBasePrefix: "Positive prefix", genBasePostfix: "Positive postfix", genBaseNegBase: "Negative base (locked)", genBaseNegExtra: "Negative additions", genBaseNegAddPh: "Tags to add (comma separated)", genBaseAdd: "Add", genBaseSave: "Save", genBaseApply: "Apply to form", genBaseSaved: "Saved", genBaseApplied: "Applied to the form", genBaseNone: "(none)", genLibNew: "New", genLibSave: "Save to library", genNamePh: "Name (for library save)", genPositive: "Positive", genNegative: "Negative", genCopy: "Copy", genTagsPh: "Tags (comma separated)", genLibTitle: "Prompt Library", genFavOnly: "Favorites only", genLibSearchPh: "Search (name, text, tags)", genLibLoad: "Load", genLibDeleteConfirm: "Delete this library entry?", genLibEmpty: "Library is empty", genLibNeedName: "Enter a name first", genRecipe: "Recipe", genSize: "Size", genCount: "Count", genSubmit: "Generate", genSubmitFront: "Generate at front", genSubmitted: "Queued {n} job(s)", genSeedPh: "Random", genProgRunning: "Generating...", genProgDone: "Done", genProgError: "Error", genFavArtists: "Favorite artists", genFavEmpty: "(Star artists in the Artists tab to see them here)", genFavDup: "Already in the prompt", genTplTitle: "Tag templates", genTplEmpty: "(None yet)", genTplAdd: "Register current Positive as template", genTplAllDup: "All tags already present", genTplInserted: "Inserted {n} tag(s)", genTplNeedTags: "Positive is empty", genTplNamePrompt: "Template name", genTplDeleteConfirm: "Delete this template?", backupLabel: "Backup", backupNote: "Settings, library, ratings, etc.", backupExport: "Export", backupImport: "Import", backupImportConfirm: "Overwrite current settings with this backup? (A snapshot of the current state is saved first)", backupRestored: "Restored {n} section(s)", subWebui: "WebUI Images", subFav: "Favorites",
     tabSwipe: "Swipe", tabComfy: "Gallery", tabWebui: "WebUI", tabVideo: "Videos", tabArtist: "Artists", tabFav: "Fav",
     tabArtlib: "Artists DB",
     bnSwipe: "Swipe", bnGallery: "Gallery", bnArtist: "Artists", bnArtlib: "DB", bnFav: "Favs",
@@ -2265,9 +2288,85 @@ function genOnShow(){
   genWsConnect();
   genFavLoad();
   genTplLoad();
+  genBaseLoad();
   if(!GEN_Q_TIMER){
     GEN_Q_TIMER = setInterval(()=>{ if(CUR_VIEW === "gen" && !document.hidden) genQueueRefresh(); }, 4000);
   }
+}
+// ---------- Generate: Anima base prompt ----------
+let GEN_BASE = null;
+let GEN_BASE_EXTRA = [];
+let GEN_BASE_BOUND = false;
+async function genBaseLoad(){
+  if(!GEN_BASE_BOUND){
+    GEN_BASE_BOUND = true;
+    const sv = $("genBaseSave"); if(sv) sv.onclick = genBaseSave;
+    const ap = $("genBaseApply"); if(ap) ap.onclick = genBaseApply;
+    const ad = $("genBaseNegAddBtn"); if(ad) ad.onclick = genBaseAddNeg;
+  }
+  try{
+    const r = await api("/api/anima_base");
+    if(!r || !r.ok) throw new Error((r && r.error) || "load failed");
+    GEN_BASE = r;
+    GEN_BASE_EXTRA = (r.negative_extra || []).slice();
+    if($("genBasePrefix")) $("genBasePrefix").value = r.positive_prefix || "";
+    if($("genBasePostfix")) $("genBasePostfix").value = r.positive_postfix || "";
+    genBaseRender();
+    genBaseStatus(r.updated_at ? ("最終更新: " + r.updated_at + (r.updated_by ? " / " + r.updated_by : "")) : "");
+  }catch(e){ genBaseStatus(String((e && e.message) || e)); }
+}
+function genBaseStatus(msg){ const el = $("genBaseStatus"); if(el) el.textContent = msg || ""; }
+function genBaseRender(){
+  const bb = $("genBaseNegBase"), bx = $("genBaseNegExtra");
+  if(bb && GEN_BASE){
+    bb.innerHTML = (GEN_BASE.negative_base || []).map(x=>'<span class="gfav-chip gbase-lock" title="固定（削除不可）">🔒 ' + esc(x) + "</span>").join("");
+  }
+  if(bx){
+    bx.innerHTML = GEN_BASE_EXTRA.length ? GEN_BASE_EXTRA.map((x,i)=>'<span class="gfav-chip">' + esc(x) + ' <a href="#" data-bx="' + i + '" title="削除" style="color:inherit;text-decoration:none;font-weight:700">×</a></span>').join("") : '<span class="gen-fav-empty">' + t("genBaseNone") + "</span>";
+    bx.querySelectorAll("a[data-bx]").forEach(a=>{ a.onclick = (ev)=>{ ev.preventDefault(); GEN_BASE_EXTRA.splice(parseInt(a.dataset.bx, 10), 1); genBaseRender(); }; });
+  }
+}
+async function genBaseSave(){
+  const payload = {
+    positive_prefix: $("genBasePrefix") ? $("genBasePrefix").value : "",
+    positive_postfix: $("genBasePostfix") ? $("genBasePostfix").value : "",
+    negative_extra: GEN_BASE_EXTRA.slice()
+  };
+  try{
+    const r = await api("/api/anima_base", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
+    if(!r || !r.ok) throw new Error((r && r.error) || "save failed");
+    GEN_BASE = r;
+    GEN_BASE_EXTRA = (r.negative_extra || []).slice();
+    genBaseRender();
+    genBaseStatus(t("genBaseSaved"));
+  }catch(e){ genBaseStatus(String((e && e.message) || e)); }
+}
+function genBaseAddNeg(){
+  const inp = $("genBaseNegAdd");
+  if(!inp) return;
+  const tags = inp.value.split(",").map(s=>s.trim()).filter(Boolean);
+  let added = 0;
+  for(const tg of tags){
+    if(GEN_BASE && (GEN_BASE.negative_base || []).includes(tg)) continue;
+    if(!GEN_BASE_EXTRA.includes(tg)){ GEN_BASE_EXTRA.push(tg); added++; }
+  }
+  inp.value = "";
+  genBaseRender();
+  if(added) genBaseStatus(added + "件追加しました（保存ボタンで確定）");
+}
+function genBaseApply(){
+  if(!GEN_BASE) return;
+  const pre = GEN_BASE.positive_prefix || "", post = GEN_BASE.positive_postfix || "";
+  const pos = $("genPos");
+  if(pos){
+    let v = pos.value.trim();
+    if(pre && !v.startsWith(pre)) v = v ? pre + ", " + v : pre;
+    if(post && !v.endsWith(post)) v = v ? v + ", " + post : post;
+    pos.value = v;
+  }
+  const neg = $("genNeg");
+  if(neg) neg.value = GEN_BASE.negative || "";
+  genBaseStatus(t("genBaseApplied"));
 }
 async function genQueueRefresh(){
   const list = $("genQueueList");
@@ -6536,6 +6635,8 @@ async function swLoad(reset){
     SW.hasMore = true;
     if(SW.sort === "random") SW.seed = Math.floor(Math.random() * 2000000000) + 1;
   }
+  const prevCurFile = (!reset && SW.items[SW.idx]) ? SW.items[SW.idx].file : null;
+  const prevNxtFile = (!reset && SW.items[SW.idx + 1]) ? SW.items[SW.idx + 1].file : null;
   try{
     let fetchPage = (SW.filter === "unrated" && !reset) ? 1 : SW.page;
     let r = await swFetchPage(fetchPage);
@@ -6559,11 +6660,36 @@ async function swLoad(reset){
     }
     const remainInDeck = Math.max(0, SW.items.length - SW.idx);
     SW.hasMore = remainInDeck < SW.total && got.length > 0 && (reset || added > 0);
-    swRender();
+    const curAfter = SW.items[SW.idx];
+    if(reset || !prevCurFile || !curAfter || curAfter.file !== prevCurFile){
+      swRender();
+    } else {
+      const remain = Math.max(0, SW.items.length - SW.idx);
+      const totalShown = SW.filter === "unrated"
+        ? Math.max(SW.items.length, SW.idx + Math.max(remain, SW.total))
+        : Math.max(SW.items.length, remain, SW.total);
+      if($("swRemain")){
+        $("swRemain").textContent = `${(SW.idx + 1).toLocaleString()} / ${totalShown.toLocaleString()}`;
+      }
+      const nxt = SW.items[SW.idx + 1];
+      const nxtFile = nxt ? nxt.file : null;
+      if(nxtFile !== prevNxtFile){
+        const back = $("swCardBack");
+        if(back){
+          if(nxt){
+            back.hidden = false;
+            swApplyCardData(back, $("swBackImg"), $("swBackBlur"), nxt);
+          } else {
+            back.hidden = true;
+          }
+        }
+      }
+      if(added > 0) swPreloadAhead();
+    }
     if(r.ready && !SW.hasMore && SW.idx >= SW.items.length){
       swAutoGotoGallery();
     } else if(!r.ready && !SW.items.length){
-      setTimeout(()=>swLoad(true), 2500);
+      setTimeout(()=>{ if(!SW.items.length) swLoad(true); }, 2500);
     }
   }catch(e){}
   SW.loading = false;
@@ -7077,7 +7203,10 @@ async function _bootScan(skipFirst){
       if(cur.busy) return;
       clearInterval(iv);
       await loadModels(); await loadSamplers(); await loadLoras(); await loadStats();
-      if(CUR_VIEW === "swipe") await swLoad(true);
+      if(CUR_VIEW === "swipe"){
+        if(!SW.loadedOnce || !SW.items.length) await swLoad(true);
+        else await swLoad(false);
+      }
       if(CUR_VIEW === "main") await load(false);
     }catch(e){}
   }, 1800);

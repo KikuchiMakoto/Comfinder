@@ -3887,3 +3887,104 @@ def trigger_danbooru_sync(force=True):
         return {"ok": True, "started": True}
     _cron_wake.set()
     return {"ok": True, "woken": True}
+
+
+# ---------------------------------------------------------------------------
+# Anima base prompt (userdata/anima_base.json) — CLI (~/bin/anima-base) と共通の正本
+# ルール: negative_base は固定。追加は negative_extra へのみ可、base の削除は禁止。
+# ---------------------------------------------------------------------------
+ANIMA_BASE_FILE = os.path.join(USERDATA, "anima_base.json")
+ANIMA_BASE_HISTORY_FILE = os.path.join(USERDATA, "anima_base_history.jsonl")
+ANIMA_BASE_LOCK_FILE = ANIMA_BASE_FILE + ".lock"
+ANIMA_NEGATIVE_BASE = [
+    "lowres", "bad anatomy", "bad hands", "text", "error", "missing fingers",
+    "extra digit", "fewer digits", "cropped", "worst quality", "low quality",
+    "jpeg artifacts", "signature", "watermark", "username", "blurry", "censored",
+]
+ANIMA_BASE_DEFAULTS = {
+    "version": 1,
+    "positive_prefix": "@kawayabug, masterpiece, best quality, score_7, nsfw",
+    "positive_postfix": "flat color, clean lineart, colored, anime coloring, cel shading, full color",
+}
+_anima_base_lock = threading.RLock()
+
+
+def _anima_base_history(actor, action, detail):
+    try:
+        os.makedirs(USERDATA, exist_ok=True)
+        with open(ANIMA_BASE_HISTORY_FILE, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                                "actor": actor, "action": action, "detail": detail},
+                               ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
+def _anima_base_read_raw():
+    try:
+        with open(ANIMA_BASE_FILE, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def load_anima_base():
+    d = _anima_base_read_raw()
+    base = d.get("negative_base")
+    extra = d.get("negative_extra")
+    out = {
+        "ok": True,
+        "version": d.get("version", 1),
+        "positive_prefix": d.get("positive_prefix", ANIMA_BASE_DEFAULTS["positive_prefix"]),
+        "positive_postfix": d.get("positive_postfix", ANIMA_BASE_DEFAULTS["positive_postfix"]),
+        "negative_base": base if isinstance(base, list) else list(ANIMA_NEGATIVE_BASE),
+        "negative_extra": [x for x in extra if isinstance(x, str)] if isinstance(extra, list) else [],
+        "updated_at": d.get("updated_at", ""),
+        "updated_by": d.get("updated_by", ""),
+    }
+    out["negative"] = ", ".join(out["negative_base"] + out["negative_extra"])
+    out["base_intact"] = out["negative_base"] == ANIMA_NEGATIVE_BASE
+    return out
+
+
+def save_anima_base(data, actor="comfinder"):
+    import fcntl
+    with _anima_base_lock:
+        os.makedirs(USERDATA, exist_ok=True)
+        with open(ANIMA_BASE_LOCK_FILE, "w") as lf:
+            fcntl.flock(lf, fcntl.LOCK_EX)
+            cur = _anima_base_read_raw()
+            if cur.get("negative_base") not in (None, ANIMA_NEGATIVE_BASE):
+                _anima_base_history(actor, "blocked", "file negative_base differs from canonical")
+                return {"ok": False, "error": "negative_base が正本と一致しません（手動で書き換えられた可能性）"}
+            if "negative_base" in data and data.get("negative_base") != ANIMA_NEGATIVE_BASE:
+                _anima_base_history(actor, "blocked-remove-base", json.dumps(data.get("negative_base"), ensure_ascii=False))
+                return {"ok": False, "error": "ベースネガティブは削除・変更できません（追加のみ可）"}
+            extra_in = data.get("negative_extra", cur.get("negative_extra", []))
+            extra = []
+            if isinstance(extra_in, list):
+                for x in extra_in:
+                    if isinstance(x, str):
+                        x = x.strip()
+                        if x and x not in ANIMA_NEGATIVE_BASE and x not in extra:
+                            extra.append(x)
+            now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            out = {
+                "version": 1,
+                "positive_prefix": str(data.get("positive_prefix", cur.get("positive_prefix", ANIMA_BASE_DEFAULTS["positive_prefix"]))),
+                "positive_postfix": str(data.get("positive_postfix", cur.get("positive_postfix", ANIMA_BASE_DEFAULTS["positive_postfix"]))),
+                "negative_base": list(ANIMA_NEGATIVE_BASE),
+                "negative_extra": extra,
+                "updated_at": now,
+                "updated_by": actor,
+            }
+            tmp = ANIMA_BASE_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(out, f, ensure_ascii=False, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, ANIMA_BASE_FILE)
+            _anima_base_history(actor, "save", "prefix=%r postfix=%r extra=%r" % (
+                out["positive_prefix"], out["positive_postfix"], extra))
+            return load_anima_base()
