@@ -3988,3 +3988,99 @@ def save_anima_base(data, actor="comfinder"):
             _anima_base_history(actor, "save", "prefix=%r postfix=%r extra=%r" % (
                 out["positive_prefix"], out["positive_postfix"], extra))
             return load_anima_base()
+
+
+# ---------------------------------------------------------------------------
+# Blue Archive random mode (userdata/ba_roster.json + anima_base.json)
+# 抽選仕様は Anima 側バッチ (ba_2max_run.py) と同一:
+#   人数 60:25 (1girl:2girls)、1人目は danbooru_posts 重み、
+#   相方は posts × (双子 x50 / 同学校 x20 / 長同士 x10 / 同クラブ x8)、
+#   1ジョブ内の同一キャラ重複なし。プロンプトは anima_base.json 正本から構築。
+# ---------------------------------------------------------------------------
+BA_ROSTER_FILE = os.path.join(USERDATA, "ba_roster.json")
+_ba_roster_cache = None
+_ba_roster_lock = threading.RLock()
+
+
+def load_ba_roster():
+    global _ba_roster_cache
+    with _ba_roster_lock:
+        if _ba_roster_cache is None:
+            try:
+                with open(BA_ROSTER_FILE, encoding="utf-8") as f:
+                    raw = json.load(f)
+                chars = raw.get("characters") if isinstance(raw, dict) else raw
+                _ba_roster_cache = [c for c in chars if isinstance(c, dict)] if isinstance(chars, list) else []
+            except Exception:
+                _ba_roster_cache = []
+        return [dict(c) for c in _ba_roster_cache]
+
+
+def ba_roster_info():
+    chars = load_ba_roster()
+    return {"ok": True, "count": len(chars),
+            "schools": sorted({c.get("school") for c in chars if c.get("school")})}
+
+
+def _ba_partner_weight(first, cand):
+    m = 1.0
+    if first.get("twin") is not None and cand.get("name_en") == first.get("twin"):
+        m *= 50.0
+    if cand.get("school") is not None and cand.get("school") == first.get("school"):
+        m *= 20.0
+    if first.get("leader") and cand.get("leader"):
+        m *= 10.0
+    if first.get("club") is not None and cand.get("club") is not None and cand.get("club") == first.get("club"):
+        m *= 8.0
+    return (cand.get("danbooru_posts") or 0) * m
+
+
+def ba_random_draw(count):
+    chars = load_ba_roster()
+    if not chars:
+        return {"ok": False, "error": "ba_roster.json が空か見つかりません"}
+    base = load_anima_base()
+    prefix = base["positive_prefix"]
+    postfix = base["positive_postfix"]
+    negative = base["negative"]
+    jobs = []
+    used_seeds = set()
+    mode_counts = {1: 0, 2: 0}
+    pair_stats = {"total": 0, "same_school": 0, "twin": 0, "leader": 0, "club": 0}
+    for _ in range(count):
+        g = random.choices([1, 2], weights=[60, 25], k=1)[0]
+        mode_counts[g] += 1
+        first = random.choices(chars, weights=[(c.get("danbooru_posts") or 0) for c in chars], k=1)[0]
+        drawn = [first]
+        names = {first["name_en"]}
+        for _ in range(g - 1):
+            pool = [c for c in chars if c["name_en"] not in names]
+            nxt = random.choices(pool, weights=[_ba_partner_weight(first, c) for c in pool], k=1)[0]
+            drawn.append(nxt)
+            names.add(nxt["name_en"])
+        while True:
+            seed = random.getrandbits(63)
+            if seed not in used_seeds:
+                used_seeds.add(seed)
+                break
+        segs = [", ".join([c["prompt_tag"]] + list(c.get("features") or [])) for c in drawn]
+        pos = prefix + ", " + ("1girl" if g == 1 else "2girls") + ", " + ", ".join(segs) + ", " + postfix
+        if g == 2:
+            pair_stats["total"] += 1
+            if drawn[0].get("school") == drawn[1].get("school"):
+                pair_stats["same_school"] += 1
+            if drawn[0].get("twin") is not None and drawn[0].get("twin") == drawn[1].get("name_en"):
+                pair_stats["twin"] += 1
+            if drawn[0].get("leader") and drawn[1].get("leader"):
+                pair_stats["leader"] += 1
+            if drawn[0].get("club") is not None and drawn[0].get("club") == drawn[1].get("club"):
+                pair_stats["club"] += 1
+        jobs.append({
+            "positive": pos,
+            "negative": negative,
+            "characters": [c["name_en"] for c in drawn],
+            "group_size": g,
+            "seed": seed,
+            "filename_prefix": "Anima_BA36_" + drawn[0]["name_en"].lower(),
+        })
+    return {"ok": True, "jobs": jobs, "mode_counts": mode_counts, "pair_stats": pair_stats}
