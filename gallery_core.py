@@ -3770,6 +3770,8 @@ def danbooru_tags_search(search="", limit=50):
                         continue
                     try:
                         o = json.loads(line)
+                        if o.get("is_deprecated"):
+                            continue
                         items.append({
                             "tag": o.get("name") or "",
                             "count": int(o.get("post_count") or 0),
@@ -3784,8 +3786,15 @@ def danbooru_tags_search(search="", limit=50):
     q = (search or "").strip().lower().replace(" ", "_")
     if not q:
         return _danbooru_tags_cache[:limit]
-    res = [x for x in _danbooru_tags_cache if q in x["tag"].lower()]
-    return res[:limit]
+    # 前方一致を優先し、次に部分一致。各グループ内は人気順（ファイル順）を維持する。
+    pref, cont = [], []
+    for x in _danbooru_tags_cache:
+        tn = x["tag"].lower()
+        if tn.startswith(q):
+            pref.append(x)
+        elif q in tn:
+            cont.append(x)
+    return (pref + cont)[:limit]
 
 
 def run_danbooru_sync_once(force=False):
