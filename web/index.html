@@ -136,6 +136,13 @@
   .gq-chk{flex:none; display:flex; align-items:center}
   .gen-input{width:100%; box-sizing:border-box; background: var(--bg); border:1px solid var(--line); border-radius:6px; color: var(--txt); padding:7px 9px; font-size:13px; margin:6px 0}
   .gen-text{width:100%; box-sizing:border-box; background: var(--bg); border:1px solid var(--line); border-radius:6px; color: var(--txt); padding:7px 9px; font-size:13px; resize:vertical}
+  .gen-ta-wrap{position:relative}
+  .gen-sug{position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:170; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.16); max-height:260px; overflow-y:auto; display:none}
+  .gen-sug.show{display:block}
+  .gen-sug .srow{padding:8px 12px; cursor:pointer; font-size:13.5px; display:flex; justify-content:space-between; gap:10px; align-items:center}
+  .gen-sug .srow:hover, .gen-sug .srow.cur{background:var(--accent-weak)}
+  .gen-sug .srow .sc{color:var(--dim); font-size:11.5px; flex:none}
+  .gen-sug .srow .star{color:var(--dim); margin-right:2px}
   .gen-lbl{display:block; font-size:12px; color: var(--dim); margin:8px 0 4px}
   .gen-row-end{display:flex; justify-content:flex-end; margin-top:4px}
   .gen-favonly{font-size:12.5px; color: var(--dim); display:flex; align-items:center; gap:4px}
@@ -1403,7 +1410,10 @@
         </div>
         <input id="genName" class="gen-input" data-i18n-ph="genNamePh" placeholder="名前（ライブラリ保存用）">
         <label class="gen-lbl" data-i18n="genPositive">Positive</label>
-        <textarea id="genPos" class="gen-text" rows="4"></textarea>
+        <div class="gen-ta-wrap">
+          <textarea id="genPos" class="gen-text" rows="4"></textarea>
+          <div class="gen-sug" id="genPosSug"></div>
+        </div>
         <div class="gen-row-end"><button class="iconbtn" id="genPosCopy" type="button" data-i18n="genCopy">コピー</button></div>
         <span class="gen-lbl" data-i18n="genFavArtists">お気に入り作家</span>
         <div id="genFavArtists" class="gen-fav-row"><span class="gen-fav-empty" data-i18n="genFavEmpty">（作家一覧で★を付けるとここに出ます）</span></div>
@@ -1412,7 +1422,10 @@
         <div class="gen-row-end"><select id="genTplCat" class="gen-input gen-cat-sel"><option value="artist">アーティスト</option><option value="quality">品質</option><option value="character">キャラ</option><option value="common" selected>定型</option><option value="other">その他</option></select><button class="iconbtn" id="genTplAdd" type="button" data-i18n="genTplAdd">現在のPositiveをテンプレート登録</button></div>
         <div id="genTplList"></div>
         <label class="gen-lbl" data-i18n="genNegative">Negative</label>
-        <textarea id="genNeg" class="gen-text" rows="3"></textarea>
+        <div class="gen-ta-wrap">
+          <textarea id="genNeg" class="gen-text" rows="3"></textarea>
+          <div class="gen-sug" id="genNegSug"></div>
+        </div>
         <input id="genTags" class="gen-input" data-i18n-ph="genTagsPh" placeholder="タグ（カンマ区切り）">
         <div class="gen-box">
           <label class="gen-lbl" data-i18n="genRecipe">レシピ</label>
@@ -2635,6 +2648,112 @@ async function genTplDelete(id){
   genTplLoad();
 }
 if($("genTplAdd")) $("genTplAdd").onclick = ()=>genTplAdd();
+
+// ---------- Generate: タグ補完（danbooru 3万タグ＋自分のテンプレート） ----------
+let _genSugTimer = null;
+const GEN_SUG_STATE = {};   // textarea id -> {items, cur}
+const GEN_SUG_TOK = {};     // race condition 防止用トークン
+function genSugBox(ta){ return $(ta.id === "genPos" ? "genPosSug" : "genNegSug"); }
+function genSugHide(ta){
+  const b = genSugBox(ta); if(b){ b.classList.remove("show"); b.innerHTML = ""; }
+  const st = GEN_SUG_STATE[ta.id]; if(st) st.cur = -1;
+}
+function genSugSeg(ta){
+  const v = ta.value || "";
+  const caret = ta.selectionStart != null ? ta.selectionStart : v.length;
+  const head = v.slice(0, caret);
+  const idx = Math.max(head.lastIndexOf(","), head.lastIndexOf("，"));
+  return { seg: head.slice(idx + 1).trim(), caret };
+}
+async function genSugUpdate(ta){
+  const box = genSugBox(ta); if(!box) return;
+  const { seg } = genSugSeg(ta);
+  if(seg.length < 2){ genSugHide(ta); return; }
+  const tok = (GEN_SUG_TOK[ta.id] = (GEN_SUG_TOK[ta.id] || 0) + 1);
+  const q = seg.toLowerCase();
+  // 自分のテンプレート（★）：各テンプレートのタグを展開して一致ものを先頭に
+  const tplHits = []; const seen = new Set();
+  GEN_TPLS.forEach(x=>{
+    String(x.tags || "").split(",").forEach(tg0=>{
+      const tg = tg0.trim(); if(!tg) return;
+      const n = genNormTag(tg);
+      if(n && n.includes(q) && !seen.has(n)){ seen.add(n); tplHits.push({ tag: tg, star: true }); }
+    });
+  });
+  let dbHits = [];
+  try{
+    const r = await api("/api/danbooru/tags?search=" + encodeURIComponent(seg) + "&limit=8");
+    dbHits = ((r && r.items) || []).map(x=>({ tag: x.category === 1 ? "@" + x.tag : String(x.tag || ""), count: x.count }));
+  }catch(e){}
+  if(GEN_SUG_TOK[ta.id] !== tok) return;   //  newer request が始まっている
+  const items = tplHits.slice(0, 4);
+  dbHits.forEach(d=>{ if(!d.tag) return; const n = genNormTag(d.tag); if(!seen.has(n)){ seen.add(n); items.push(d); } });
+  if(!items.length){ genSugHide(ta); return; }
+  GEN_SUG_STATE[ta.id] = { items, cur: -1 };
+  box.innerHTML = items.map((d,i)=>'<div class="srow" data-i="'+i+'"><span>' + (d.star?'<span class="star">★</span>':'') + esc(d.tag) + '</span>' + (d.count != null ? '<span class="sc">' + d.count + '</span>' : '') + '</div>').join("");
+  box.querySelectorAll(".srow").forEach(row=>{
+    row.addEventListener("mousedown", e=>{ e.preventDefault(); genSugPick(ta, parseInt(row.dataset.i, 10)); });
+  });
+  box.classList.add("show");
+}
+function genSugMove(ta, dir){
+  const st = GEN_SUG_STATE[ta.id]; const box = genSugBox(ta);
+  if(!st || !box || !box.classList.contains("show")) return false;
+  const rows = Array.prototype.slice.call(box.querySelectorAll(".srow"));
+  if(!rows.length) return false;
+  st.cur = (st.cur + dir + rows.length) % rows.length;
+  rows.forEach((r,i)=>r.classList.toggle("cur", i === st.cur));
+  try{ rows[st.cur].scrollIntoView({ block: "nearest" }); }catch(e){}
+  return true;
+}
+function genSugPick(ta, i){
+  const st = GEN_SUG_STATE[ta.id]; if(!st || !st.items[i]) return;
+  genSugInsertTag(ta, st.items[i].tag);
+  genSugHide(ta);
+}
+// 入力中のセグメント（直前カンマ以降）を補完タグに置き換えて挿入する
+function genSugInsertTag(ta, tag){
+  const v = ta.value || "";
+  const caret = ta.selectionStart != null ? ta.selectionStart : v.length;
+  const exist = new Set(v.split(",").map(genNormTag).filter(Boolean));
+  if(exist.has(genNormTag(tag))){ showToast(t("genFavDup")); return; }
+  const head = v.slice(0, caret);
+  const idx = Math.max(head.lastIndexOf(","), head.lastIndexOf("，"));
+  const raw = head.slice(idx + 1);
+  const lead = raw.length - raw.trimStart().length;
+  const segStart = idx + 1 + lead;
+  let before = v.slice(0, segStart);
+  if(before && !/[\s,，]$/.test(before)) before += ", ";
+  const after = v.slice(caret);
+  let ins = tag;
+  if(after && !/^[\s,，]/.test(after)) ins += ", ";
+  ta.value = before + ins + after;
+  const p = (before + ins).length;
+  ta.focus(); try{ ta.setSelectionRange(p, p); }catch(e){}
+}
+function genSugBind(ta){
+  if(!ta) return;
+  ta.addEventListener("input", ()=>{
+    if(_genSugTimer) clearTimeout(_genSugTimer);
+    _genSugTimer = setTimeout(()=>genSugUpdate(ta), 160);
+  });
+  ta.addEventListener("keydown", e=>{
+    const box = genSugBox(ta);
+    const shown = Boolean(box && box.classList.contains("show"));
+    if(!shown) return;
+    if(e.key === "ArrowDown" || e.key === "ArrowUp"){
+      if(genSugMove(ta, e.key === "ArrowDown" ? 1 : -1)) e.preventDefault();
+    }else if(e.key === "Enter" || e.key === "Tab"){
+      const st = GEN_SUG_STATE[ta.id];
+      if(st && st.cur >= 0){ e.preventDefault(); genSugPick(ta, st.cur); }
+    }else if(e.key === "Escape"){
+      e.preventDefault(); genSugHide(ta);
+    }
+  });
+  ta.addEventListener("blur", ()=>{ setTimeout(()=>genSugHide(ta), 150); });
+}
+genSugBind($("genPos"));
+genSugBind($("genNeg"));
 
 // ---------- Generate: favorite artists (E1) ----------
 let GEN_FAV_ARTISTS = [];
