@@ -1225,6 +1225,7 @@ def build_prompt(recipe, positive=None, negative=None, seed=None, steps=None, wi
     if height is not None:
         vals["height"] = height
     graph = copy.deepcopy(recipe.get("nodes") or {})
+    missing = set()
     for node in graph.values():
         inp = node.get("inputs") or {}
         for k, v in list(inp.items()):
@@ -1232,6 +1233,11 @@ def build_prompt(recipe, positive=None, negative=None, seed=None, steps=None, wi
                 key = v[2:-2]
                 if key in vals:
                     inp[k] = vals[key]
+                else:
+                    # 未解決の {{...}} はリテラルでグラフに残り型検査を素通りするためエラー化
+                    missing.add(key)
+    if missing:
+        raise ValueError("recipe placeholders not filled: " + ", ".join(sorted(missing)))
     if recipe.get("loras"):
         _inject_loras(graph, recipe["loras"])
     return graph
@@ -3949,11 +3955,17 @@ def load_anima_base():
 
 
 def save_anima_base(data, actor="comfinder"):
-    import fcntl
+    try:
+        import fcntl
+    except ImportError:
+        # Windows 等 fcntl の無い環境：プロセス間ロックを省略（プロセス内 RLock は有効）
+        fcntl = None
     with _anima_base_lock:
         os.makedirs(USERDATA, exist_ok=True)
-        with open(ANIMA_BASE_LOCK_FILE, "w") as lf:
-            fcntl.flock(lf, fcntl.LOCK_EX)
+        lf = open(ANIMA_BASE_LOCK_FILE, "w")
+        try:
+            if fcntl is not None:
+                fcntl.flock(lf, fcntl.LOCK_EX)
             cur = _anima_base_read_raw()
             if cur.get("negative_base") not in (None, ANIMA_NEGATIVE_BASE):
                 _anima_base_history(actor, "blocked", "file negative_base differs from canonical")
@@ -3988,6 +4000,61 @@ def save_anima_base(data, actor="comfinder"):
             _anima_base_history(actor, "save", "prefix=%r postfix=%r extra=%r" % (
                 out["positive_prefix"], out["positive_postfix"], extra))
             return load_anima_base()
+        finally:
+            lf.close()
+
+
+# ---------------------------------------------------------------------------
+# Base prompt composition (use_base) — positive/negative を正本ベースで合成する。
+# フロントの「生成欄へ反映」と同じ意味論をサーバー側で保証するための経路:
+#   - prefix 前置 / postfix 後置（先頭・末尾に既に存在すれば重複させない）
+#   - nsfw トークンは nsfw フラグで付与/除去（大文字小文字を問わない）
+#   - negative = ベースネガティブ＋追加分 とユーザー入力をマージ（重複排除）
+# ---------------------------------------------------------------------------
+NSFW_TOKEN = "nsfw"
+
+
+def _norm_tokens(s):
+    """カンマ区切り文字列 → 空白除去済みトークンリスト（空要素は除外）。"""
+    return [t.strip() for t in (s or "").split(",") if t.strip()]
+
+
+def _strip_nsfw(tokens):
+    return [t for t in tokens if t.lower() != NSFW_TOKEN]
+
+
+def compose_base_prompt(positive, negative, nsfw=True):
+    """anima_base.json 正本を positive/negative に合成して返す。(positive, negative)"""
+    base = load_anima_base()
+    prefix_toks = _norm_tokens(base.get("positive_prefix", ""))
+    postfix_toks = _norm_tokens(base.get("positive_postfix", ""))
+    if nsfw:
+        if not any(t.lower() == NSFW_TOKEN for t in prefix_toks):
+            prefix_toks.append(NSFW_TOKEN)
+    else:
+        prefix_toks = _strip_nsfw(prefix_toks)
+    pos_toks = _norm_tokens(positive)
+    if not nsfw:
+        pos_toks = _strip_nsfw(pos_toks)
+    pre_str = ", ".join(prefix_toks)
+    post_str = ", ".join(postfix_toks)
+    # 既に先頭/末尾に付いていれば重複させない（トークン列で比較）
+    if pre_str:
+        n = len(prefix_toks)
+        if pos_toks[:n] != prefix_toks:
+            pos_toks = prefix_toks + pos_toks
+    if post_str and pos_toks[-len(postfix_toks):] != postfix_toks:
+        pos_toks = pos_toks + postfix_toks
+    # negative マージ: ベース＋追加分を正とし、ユーザー入力を重複排除しつつ追加
+    neg_toks = [str(x).strip() for x in (base.get("negative_base") or []) if str(x).strip()]
+    neg_toks += [str(x).strip() for x in (base.get("negative_extra") or []) if str(x).strip()]
+    seen = {t.lower() for t in neg_toks}
+    for t in _norm_tokens(negative):
+        k = t.lower()
+        if k not in seen:
+            seen.add(k)
+            neg_toks.append(t)
+    return ", ".join(pos_toks), ", ".join(neg_toks)
 
 
 # ---------------------------------------------------------------------------
@@ -4010,7 +4077,10 @@ def load_ba_roster():
                 with open(BA_ROSTER_FILE, encoding="utf-8") as f:
                     raw = json.load(f)
                 chars = raw.get("characters") if isinstance(raw, dict) else raw
-                _ba_roster_cache = [c for c in chars if isinstance(c, dict)] if isinstance(chars, list) else []
+                # 必須キー（name_en / prompt_tag）を欠くエントリは抽選中 KeyError になるため除外
+                _ba_roster_cache = [c for c in chars
+                                    if isinstance(c, dict) and c.get("name_en") and c.get("prompt_tag")
+                                    ] if isinstance(chars, list) else []
             except Exception:
                 _ba_roster_cache = []
         return [dict(c) for c in _ba_roster_cache]
@@ -4035,14 +4105,23 @@ def _ba_partner_weight(first, cand):
     return (cand.get("danbooru_posts") or 0) * m
 
 
+def _ba_w(w):
+    """random.choices の重みフォールバック：0/負/非数なら 1 に（全滅時の ValueError 対策）。"""
+    try:
+        w = float(w)
+    except Exception:
+        w = 0.0
+    return w if w > 0 else 1.0
+
+
 def ba_random_draw(count):
     chars = load_ba_roster()
     if not chars:
         return {"ok": False, "error": "ba_roster.json が空か見つかりません"}
     base = load_anima_base()
     # BAキャラは生徒のため、BAモードでは正本 prefix から nsfw トークンだけを除外する
-    # (anima_base.json 自体は他用途向けに変更しない)。
-    prefix = ", ".join(t for t in (x.strip() for x in base["positive_prefix"].split(",")) if t and t != "nsfw")
+    # (anima_base.json 自体は他用途向けに変更しない)。大文字小文字を正規して判定。
+    prefix = ", ".join(_strip_nsfw(_norm_tokens(base.get("positive_prefix", ""))))
     postfix = base["positive_postfix"]
     negative = base["negative"]
     jobs = []
@@ -4051,15 +4130,20 @@ def ba_random_draw(count):
     pair_stats = {"total": 0, "same_school": 0, "twin": 0, "leader": 0, "club": 0}
     for _ in range(count):
         g = random.choices([1, 2], weights=[60, 25], k=1)[0]
-        mode_counts[g] += 1
-        first = random.choices(chars, weights=[(c.get("danbooru_posts") or 0) for c in chars], k=1)[0]
+        first = random.choices(chars, weights=[_ba_w(c.get("danbooru_posts")) for c in chars], k=1)[0]
         drawn = [first]
         names = {first["name_en"]}
-        for _ in range(g - 1):
+        while g > 1:
             pool = [c for c in chars if c["name_en"] not in names]
-            nxt = random.choices(pool, weights=[_ba_partner_weight(first, c) for c in pool], k=1)[0]
+            if not pool:
+                # ロースターに同一キャラ以外の候補が居ない場合はグループサイズを降级
+                g -= 1
+                continue
+            nxt = random.choices(pool, weights=[_ba_w(_ba_partner_weight(first, c)) for c in pool], k=1)[0]
             drawn.append(nxt)
             names.add(nxt["name_en"])
+            break
+        mode_counts[g] += 1
         while True:
             seed = random.getrandbits(63)
             if seed not in used_seeds:

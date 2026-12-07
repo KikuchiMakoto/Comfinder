@@ -487,15 +487,31 @@ async def api_generate(request):
     except Exception:
         return _json({"ok": False, "error": "invalid numeric field"}, 400)
     front = bool(data.get("front"))
+    # use_base:anima_base.json 正本をサーバー側で合成（prefix/postfix/negative マージ）。
+    # nsfw:合成時に nsfw トークンを付与(true)/除去(false)。use_base オフでも
+    #       nsfw=false ならユーザー入力の nsfw トークンだけ除去する（付与はしない）。
+    use_base = bool(data.get("use_base"))
+    nsfw = bool(data.get("nsfw", True))
+    positive = data.get("positive") or ""
+    negative = data.get("negative")
+    if use_base:
+        try:
+            positive, negative = G.compose_base_prompt(positive, negative, nsfw=nsfw)
+        except Exception as e:
+            return _json({"ok": False, "error": "base prompt composition failed: %s" % e}, 400)
+    elif not nsfw and isinstance(positive, str):
+        positive = ", ".join(t for t in G._norm_tokens(positive) if t.lower() != "nsfw")
     order = list(range(count))
     if front:
         order.reverse()
     ids = []
     for i in order:
         seed_i = (fixed_seed + i) if fixed_seed is not None else random.randint(0, 2**63 - 1)
-        graph = G.build_prompt(recipe, positive=data.get("positive") or "",
-                                negative=data.get("negative"), seed=seed_i,
-                                steps=steps, width=width, height=height)
+        try:
+            graph = G.build_prompt(recipe, positive=positive, negative=negative, seed=seed_i,
+                                   steps=steps, width=width, height=height)
+        except Exception as e:
+            return _json({"ok": False, "error": str(e), "submitted": len(ids)}, 400)
         r = await _submit_prompt(graph, front=front)
         if not r.get("ok"):
             return _json({"ok": False, "error": r.get("error"), "node_errors": r.get("node_errors"), "submitted": len(ids)}, 400)
@@ -530,7 +546,10 @@ async def api_ba_random(request):
         height = int(data["height"]) if data.get("height") else None
     except Exception:
         return _json({"ok": False, "error": "invalid numeric field"}, 400)
-    draw = G.ba_random_draw(count)
+    try:
+        draw = G.ba_random_draw(count)
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)}, 500)
     if not draw.get("ok"):
         return _json(draw, 400)
     summary = {"mode_counts": draw["mode_counts"], "pair_stats": draw["pair_stats"],
@@ -546,12 +565,15 @@ async def api_ba_random(request):
         jobs.reverse()
     ids = []
     for job in jobs:
-        graph = G.build_prompt(recipe, positive=job["positive"], negative=job["negative"],
-                               seed=job["seed"], steps=steps, width=width, height=height)
-        for node in graph.values():
-            if isinstance(node, dict) and node.get("class_type") == "SaveImage":
-                (node.get("inputs") or {})["filename_prefix"] = job["filename_prefix"]
-        r = await _submit_prompt(graph, front=front)
+        try:
+            graph = G.build_prompt(recipe, positive=job["positive"], negative=job["negative"],
+                                   seed=job["seed"], steps=steps, width=width, height=height)
+            for node in graph.values():
+                if isinstance(node, dict) and node.get("class_type") == "SaveImage":
+                    (node.get("inputs") or {})["filename_prefix"] = job["filename_prefix"]
+            r = await _submit_prompt(graph, front=front)
+        except Exception as e:
+            return _json({"ok": False, "error": str(e), "submitted": len(ids)}, 400)
         if not r.get("ok"):
             return _json({"ok": False, "error": r.get("error"), "node_errors": r.get("node_errors"),
                           "submitted": len(ids)}, 400)
