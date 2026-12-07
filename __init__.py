@@ -285,12 +285,25 @@ def _queue_positive_preview(prompt):
 
 def _queue_item_view(item):
     extra = item[3] if len(item) > 3 and isinstance(item[3], dict) else {}
-    return {
+    pd = item[2] if len(item) > 2 and isinstance(item[2], dict) else {}
+    view = {
         "number": item[0],
         "prompt_id": item[1],
-        "positive": _queue_positive_preview(item[2]),
+        "positive": _queue_positive_preview(pd),
         "create_time": extra.get("create_time"),
     }
+    # 「フォームへ読込」用の編集可能フィールド（フル positive / negative / sampler・サイズ）
+    try:
+        info = G._extract_comfyui(pd, None)
+        view["positive_full"] = info.get("positive") or ""
+        view["negative"] = info.get("negative") or ""
+        prm = info.get("params") or {}
+        view["steps"] = prm.get("steps")
+        view["width"] = prm.get("width")
+        view["height"] = prm.get("height")
+    except Exception:
+        pass
+    return view
 
 
 @PromptServer.instance.routes.get(P + "/api/queue")
@@ -465,6 +478,29 @@ async def api_recipes(request):
         return _json(G.recipe_list())
     except Exception as e:
         return _json({"recipes": [], "error": str(e)})
+
+
+@PromptServer.instance.routes.post(P + "/api/compose_preview")
+async def api_compose_preview(request):
+    # use_base/nsfw の合成結果を投入前に確認するためのプレビュー。
+    # api_generate と同一の合成ロジックを共有し、ドリフトなく表示する。
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+    data = data or {}
+    use_base = bool(data.get("use_base"))
+    nsfw = bool(data.get("nsfw", True))
+    positive = data.get("positive") or ""
+    negative = data.get("negative")
+    try:
+        if use_base:
+            positive, negative = G.compose_base_prompt(positive, negative, nsfw=nsfw)
+        elif not nsfw and isinstance(positive, str):
+            positive = ", ".join(t for t in G._norm_tokens(positive) if t.lower() != "nsfw")
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)}, 400)
+    return _json({"ok": True, "positive": positive or "", "negative": negative or ""})
 
 
 @PromptServer.instance.routes.post(P + "/api/generate")
