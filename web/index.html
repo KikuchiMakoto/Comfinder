@@ -169,6 +169,7 @@
   .gen-chip .gc-t{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:230px}
   .gen-chip .gc-w{color:var(--accent); font-weight:600; flex:none}
   .gen-chip .gc-x{flex:none; width:26px; height:26px; border:none; background:var(--accent-weak); color:var(--txt); border-radius:50%; cursor:pointer; font-size:13px; line-height:1; display:inline-flex; align-items:center; justify-content:center; padding:0}
+  .gtpl-edit{display:flex; flex-direction:column; gap:6px; width:100%; padding:4px 0}
   .gen-lbl{display:block; font-size:12px; color: var(--dim); margin:8px 0 4px}
   .gen-row-end{display:flex; justify-content:flex-end; margin-top:4px}
   .gen-favonly{font-size:12.5px; color: var(--dim); display:flex; align-items:center; gap:4px}
@@ -1926,7 +1927,7 @@
 // ---------- 国际化（中文 / English） ----------
 const I18N = {
   ja: {
-    title: "Comfinder", subSwipe: "スワイプ仕分け", subComfy: "ギャラリー", subGen: "生成", genQueueTitle: "キュー", genRunning: "実行中", genPending: "待機", genFront: "先頭へ", genInterrupt: "中断", genInterruptConfirm: "実行中のジョブを中断しますか？", genClearAll: "全消去", genClearConfirm: "待機中のジョブをすべて消去しますか？", genClearNote: "全消去は待機中のみ（実行中は含まれません）", genDeleteSel: "選択を削除", genRefresh: "更新", genQueueEmpty: "キューは空です", genShuffle: "シャッフル", genShuffleUndo: "元に戻す", genShuffleConfirm: "待機中の {n} 件をシャッフルしますか？", genPromptTitle: "プロンプト", genBaseTitle: "ベースプロンプト（Anima）", genBaseNote: "正本は anima_base.json（CLI anima-base と共通）。ベースネガティブは削除できません（追加のみ可）。", genBasePrefix: "Positive 前置（prefix）", genBasePostfix: "Positive 後置（postfix）", genBaseNegBase: "Negative ベース（固定・削除不可）", genBaseNegExtra: "Negative 追加分", genBaseNegAddPh: "追加タグ（カンマ区切り）", genBaseAdd: "追加", genBaseSave: "保存", genBaseApply: "生成欄へ反映", genBaseSaved: "保存しました", genBaseApplied: "生成欄へ反映しました", genBaseNone: "（なし）", genLibNew: "新規", genLibSave: "ライブラリに保存", genNamePh: "名前（ライブラリ保存用）", genPositive: "Positive", genNegative: "Negative", genCopy: "コピー", genCountMeta: "{t}タグ · {c}文字", genChipRemove: "タグを削除", genRecentTitle: "最近の投入", genRecentEmpty: "（なし）", genRecentLoaded: "履歴から読込ました", genQueueLoaded: "フォームへ読込ました", genTagsPh: "タグ（カンマ区切り）", genLibTitle: "Prompt Library", genFavOnly: "お気に入りのみ", genLibSearchPh: "検索（名前・本文・タグ）", genLibLoad: "読込", genLibDeleteConfirm: "このライブラリ項目を削除しますか？", genLibEmpty: "ライブラリは空です", genLibNeedName: "名前を入力してください", genRecipe: "レシピ", genRecipePh: "レシピを検索…", genRecipeNone: "該当するレシピがありません", genSize: "サイズ", genCount: "枚数", genSubmit: "生成", genSubmitFront: "先頭で生成", genUseBase: "ベースプロンプト自動付与", genUseBaseTip: "positive に prefix/postfix を、negative にベースネガティブ＋追加分をサーバー側で合成して投入します。オフにすると入力欄どおりに投入されます。", genNsfwTip: "ON：nsfw トークンを保証します（ベース prefix に無ければ付与）。OFF：positive から nsfw を除去します（大文字小文字不問）。", genNsfwAdd: "→ nsfw を付与", genNsfwHave: "✓ nsfw あり", genNsfwStrip: "→ nsfw を除去", genNsfwSfw: "SFW", genPreviewShow: "合成プレビュー", genPreviewHide: "プレビューを閉じる", genPreviewPosLbl: "Positive（投入時）", genPreviewNegLbl: "Negative（投入時）", genNoRecipe: "レシピがありません（読み込みに失敗した可能性あり）", genSubmitted: "{n}件投入しました", genSeedPh: "ランダム", genProgRunning: "生成中…", genProgDone: "完了", genProgError: "エラー", genFavArtists: "お気に入り作家", genFavEmpty: "（作家一覧で★を付けるとここに出ます）", genFavDup: "既に入っています", genTplTitle: "タグテンプレート", genTplEmpty: "（未登録）", genTplAdd: "現在のPositiveをテンプレート登録", genTplAllDup: "全部すでにあります", genTplInserted: "{n}件挿入しました", genTplNeedTags: "Positiveが空です", genTplNamePrompt: "テンプレート名", genTplDeleteConfirm: "このテンプレートを削除しますか？", backupLabel: "バックアップ", backupNote: "設定・ライブラリ・評価など", backupExport: "書き出し", backupImport: "読み込み", backupImportConfirm: "現在の設定を上書きします。読み込みますか？（復元前の状態は自動でスナップショット保存されます）", backupRestored: "{n}項目を復元しました", subWebui: "WebUI 画像", subFav: "お気に入り",
+    title: "Comfinder", subSwipe: "スワイプ仕分け", subComfy: "ギャラリー", subGen: "生成", genQueueTitle: "キュー", genRunning: "実行中", genPending: "待機", genFront: "先頭へ", genInterrupt: "中断", genInterruptConfirm: "実行中のジョブを中断しますか？", genClearAll: "全消去", genClearConfirm: "待機中のジョブをすべて消去しますか？", genClearNote: "全消去は待機中のみ（実行中は含まれません）", genDeleteSel: "選択を削除", genRefresh: "更新", genQueueEmpty: "キューは空です", genShuffle: "シャッフル", genShuffleUndo: "元に戻す", genShuffleConfirm: "待機中の {n} 件をシャッフルしますか？", genPromptTitle: "プロンプト", genBaseTitle: "ベースプロンプト（Anima）", genBaseNote: "正本は anima_base.json（CLI anima-base と共通）。ベースネガティブは削除できません（追加のみ可）。", genBasePrefix: "Positive 前置（prefix）", genBasePostfix: "Positive 後置（postfix）", genBaseNegBase: "Negative ベース（固定・削除不可）", genBaseNegExtra: "Negative 追加分", genBaseNegAddPh: "追加タグ（カンマ区切り）", genBaseAdd: "追加", genBaseSave: "保存", genBaseApply: "生成欄へ反映", genBaseSaved: "保存しました", genBaseApplied: "生成欄へ反映しました", genBaseNone: "（なし）", genLibNew: "新規", genLibSave: "ライブラリに保存", genNamePh: "名前（ライブラリ保存用）", genPositive: "Positive", genNegative: "Negative", genCopy: "コピー", genCountMeta: "{t}タグ · {c}文字", genChipRemove: "タグを削除", genRecentTitle: "最近の投入", genRecentEmpty: "（なし）", genRecentLoaded: "履歴から読込ました", genQueueLoaded: "フォームへ読込ました", genRecentRemove: "履歴から削除", genTplCancel: "キャンセル", genTplSaveBtn: "保存", genTplSaved: "テンプレートを保存しました", genEtaSec: "約{n}秒", genEtaMin: "約{n}分", genTagsPh: "タグ（カンマ区切り）", genLibTitle: "Prompt Library", genFavOnly: "お気に入りのみ", genLibSearchPh: "検索（名前・本文・タグ）", genLibLoad: "読込", genLibDeleteConfirm: "このライブラリ項目を削除しますか？", genLibEmpty: "ライブラリは空です", genLibNeedName: "名前を入力してください", genRecipe: "レシピ", genRecipePh: "レシピを検索…", genRecipeNone: "該当するレシピがありません", genSize: "サイズ", genCount: "枚数", genSubmit: "生成", genSubmitFront: "先頭で生成", genUseBase: "ベースプロンプト自動付与", genUseBaseTip: "positive に prefix/postfix を、negative にベースネガティブ＋追加分をサーバー側で合成して投入します。オフにすると入力欄どおりに投入されます。", genNsfwTip: "ON：nsfw トークンを保証します（ベース prefix に無ければ付与）。OFF：positive から nsfw を除去します（大文字小文字不問）。", genNsfwAdd: "→ nsfw を付与", genNsfwHave: "✓ nsfw あり", genNsfwStrip: "→ nsfw を除去", genNsfwSfw: "SFW", genPreviewShow: "合成プレビュー", genPreviewHide: "プレビューを閉じる", genPreviewPosLbl: "Positive（投入時）", genPreviewNegLbl: "Negative（投入時）", genNoRecipe: "レシピがありません（読み込みに失敗した可能性あり）", genSubmitted: "{n}件投入しました", genSeedPh: "ランダム", genProgRunning: "生成中…", genProgDone: "完了", genProgError: "エラー", genFavArtists: "お気に入り作家", genFavEmpty: "（作家一覧で★を付けるとここに出ます）", genFavDup: "既に入っています", genTplTitle: "タグテンプレート", genTplEmpty: "（未登録）", genTplAdd: "現在のPositiveをテンプレート登録", genTplAllDup: "全部すでにあります", genTplInserted: "{n}件挿入しました", genTplNeedTags: "Positiveが空です", genTplNamePrompt: "テンプレート名", genTplDeleteConfirm: "このテンプレートを削除しますか？", backupLabel: "バックアップ", backupNote: "設定・ライブラリ・評価など", backupExport: "書き出し", backupImport: "読み込み", backupImportConfirm: "現在の設定を上書きします。読み込みますか？（復元前の状態は自動でスナップショット保存されます）", backupRestored: "{n}項目を復元しました", subWebui: "WebUI 画像", subFav: "お気に入り",
     tabSwipe: "スワイプ", tabComfy: "ギャラリー", tabWebui: "WebUI", tabVideo: "動画", tabArtist: "絵師", tabFav: "お気に入り",
     tabArtlib: "絵師DB",
     bnSwipe: "スワイプ", bnGallery: "ギャラリー", bnArtist: "絵師", bnArtlib: "絵師DB", bnFav: "お気に入り",
@@ -2038,7 +2039,7 @@ const I18N = {
     trashLabel: "ゴミ箱", trashEmpty: "ゴミ箱を空にする", trashConfirm: "ゴミ箱の中身を完全に削除しますか？元に戻せません", trashDone: "ゴミ箱を空にしました",
   },
   en: {
-    title: "Comfinder", subSwipe: "Swipe Deck", subComfy: "Gallery", subGen: "Generate", genQueueTitle: "Queue", genRunning: "Running", genPending: "Pending", genFront: "To front", genInterrupt: "Interrupt", genInterruptConfirm: "Interrupt the running job?", genClearAll: "Clear all", genClearConfirm: "Delete all pending jobs?", genClearNote: "Clear affects pending jobs only (not the running job)", genDeleteSel: "Delete selected", genRefresh: "Refresh", genQueueEmpty: "Queue is empty", genShuffle: "Shuffle", genShuffleUndo: "Undo shuffle", genShuffleConfirm: "Shuffle all {n} pending jobs?", genPromptTitle: "Prompt", genBaseTitle: "Base Prompt (Anima)", genBaseNote: "Canonical file: anima_base.json (shared with the anima-base CLI). Base negative cannot be removed (additions only).", genBasePrefix: "Positive prefix", genBasePostfix: "Positive postfix", genBaseNegBase: "Negative base (locked)", genBaseNegExtra: "Negative additions", genBaseNegAddPh: "Tags to add (comma separated)", genBaseAdd: "Add", genBaseSave: "Save", genBaseApply: "Apply to form", genBaseSaved: "Saved", genBaseApplied: "Applied to the form", genBaseNone: "(none)", genLibNew: "New", genLibSave: "Save to library", genNamePh: "Name (for library save)", genPositive: "Positive", genNegative: "Negative", genCopy: "Copy", genCountMeta: "{t} tags · {c} chars", genChipRemove: "Remove tag", genRecentTitle: "Recent submissions", genRecentEmpty: "(none)", genRecentLoaded: "Loaded from history", genQueueLoaded: "Loaded into the form", genTagsPh: "Tags (comma separated)", genLibTitle: "Prompt Library", genFavOnly: "Favorites only", genLibSearchPh: "Search (name, text, tags)", genLibLoad: "Load", genLibDeleteConfirm: "Delete this library entry?", genLibEmpty: "Library is empty", genLibNeedName: "Enter a name first", genRecipe: "Recipe", genRecipePh: "Search recipes…", genRecipeNone: "No matching recipes", genSize: "Size", genCount: "Count", genSubmit: "Generate", genSubmitFront: "Generate at front", genUseBase: "Auto-apply base prompt", genUseBaseTip: "Composes the canonical base prompt server-side on submit (prefix/postfix into positive, base negative + additions into negative). When off, the form is submitted exactly as typed.", genNsfwTip: "On: ensures the nsfw token is present (added if missing from the base prefix). Off: strips nsfw from the prompt (case-insensitive).", genNsfwAdd: "→ adds nsfw", genNsfwHave: "✓ nsfw present", genNsfwStrip: "→ strips nsfw", genNsfwSfw: "SFW", genPreviewShow: "Composition preview", genPreviewHide: "Hide preview", genPreviewPosLbl: "Positive (as submitted)", genPreviewNegLbl: "Negative (as submitted)", genNoRecipe: "No recipes loaded (loading may have failed)", genSubmitted: "Queued {n} job(s)", genSeedPh: "Random", genProgRunning: "Generating...", genProgDone: "Done", genProgError: "Error", genFavArtists: "Favorite artists", genFavEmpty: "(Star artists in the Artists tab to see them here)", genFavDup: "Already in the prompt", genTplTitle: "Tag templates", genTplEmpty: "(None yet)", genTplAdd: "Register current Positive as template", genTplAllDup: "All tags already present", genTplInserted: "Inserted {n} tag(s)", genTplNeedTags: "Positive is empty", genTplNamePrompt: "Template name", genTplDeleteConfirm: "Delete this template?", backupLabel: "Backup", backupNote: "Settings, library, ratings, etc.", backupExport: "Export", backupImport: "Import", backupImportConfirm: "Overwrite current settings with this backup? (A snapshot of the current state is saved first)", backupRestored: "Restored {n} section(s)", subWebui: "WebUI Images", subFav: "Favorites",
+    title: "Comfinder", subSwipe: "Swipe Deck", subComfy: "Gallery", subGen: "Generate", genQueueTitle: "Queue", genRunning: "Running", genPending: "Pending", genFront: "To front", genInterrupt: "Interrupt", genInterruptConfirm: "Interrupt the running job?", genClearAll: "Clear all", genClearConfirm: "Delete all pending jobs?", genClearNote: "Clear affects pending jobs only (not the running job)", genDeleteSel: "Delete selected", genRefresh: "Refresh", genQueueEmpty: "Queue is empty", genShuffle: "Shuffle", genShuffleUndo: "Undo shuffle", genShuffleConfirm: "Shuffle all {n} pending jobs?", genPromptTitle: "Prompt", genBaseTitle: "Base Prompt (Anima)", genBaseNote: "Canonical file: anima_base.json (shared with the anima-base CLI). Base negative cannot be removed (additions only).", genBasePrefix: "Positive prefix", genBasePostfix: "Positive postfix", genBaseNegBase: "Negative base (locked)", genBaseNegExtra: "Negative additions", genBaseNegAddPh: "Tags to add (comma separated)", genBaseAdd: "Add", genBaseSave: "Save", genBaseApply: "Apply to form", genBaseSaved: "Saved", genBaseApplied: "Applied to the form", genBaseNone: "(none)", genLibNew: "New", genLibSave: "Save to library", genNamePh: "Name (for library save)", genPositive: "Positive", genNegative: "Negative", genCopy: "Copy", genCountMeta: "{t} tags · {c} chars", genChipRemove: "Remove tag", genRecentTitle: "Recent submissions", genRecentEmpty: "(none)", genRecentLoaded: "Loaded from history", genQueueLoaded: "Loaded into the form", genRecentRemove: "Remove from history", genTplCancel: "Cancel", genTplSaveBtn: "Save", genTplSaved: "Template saved", genEtaSec: "~{n}s", genEtaMin: "~{n}m", genTagsPh: "Tags (comma separated)", genLibTitle: "Prompt Library", genFavOnly: "Favorites only", genLibSearchPh: "Search (name, text, tags)", genLibLoad: "Load", genLibDeleteConfirm: "Delete this library entry?", genLibEmpty: "Library is empty", genLibNeedName: "Enter a name first", genRecipe: "Recipe", genRecipePh: "Search recipes…", genRecipeNone: "No matching recipes", genSize: "Size", genCount: "Count", genSubmit: "Generate", genSubmitFront: "Generate at front", genUseBase: "Auto-apply base prompt", genUseBaseTip: "Composes the canonical base prompt server-side on submit (prefix/postfix into positive, base negative + additions into negative). When off, the form is submitted exactly as typed.", genNsfwTip: "On: ensures the nsfw token is present (added if missing from the base prefix). Off: strips nsfw from the prompt (case-insensitive).", genNsfwAdd: "→ adds nsfw", genNsfwHave: "✓ nsfw present", genNsfwStrip: "→ strips nsfw", genNsfwSfw: "SFW", genPreviewShow: "Composition preview", genPreviewHide: "Hide preview", genPreviewPosLbl: "Positive (as submitted)", genPreviewNegLbl: "Negative (as submitted)", genNoRecipe: "No recipes loaded (loading may have failed)", genSubmitted: "Queued {n} job(s)", genSeedPh: "Random", genProgRunning: "Generating...", genProgDone: "Done", genProgError: "Error", genFavArtists: "Favorite artists", genFavEmpty: "(Star artists in the Artists tab to see them here)", genFavDup: "Already in the prompt", genTplTitle: "Tag templates", genTplEmpty: "(None yet)", genTplAdd: "Register current Positive as template", genTplAllDup: "All tags already present", genTplInserted: "Inserted {n} tag(s)", genTplNeedTags: "Positive is empty", genTplNamePrompt: "Template name", genTplDeleteConfirm: "Delete this template?", backupLabel: "Backup", backupNote: "Settings, library, ratings, etc.", backupExport: "Export", backupImport: "Import", backupImportConfirm: "Overwrite current settings with this backup? (A snapshot of the current state is saved first)", backupRestored: "Restored {n} section(s)", subWebui: "WebUI Images", subFav: "Favorites",
     tabSwipe: "Swipe", tabComfy: "Gallery", tabWebui: "WebUI", tabVideo: "Videos", tabArtist: "Artists", tabFav: "Fav",
     tabArtlib: "Artists DB",
     bnSwipe: "Swipe", bnGallery: "Gallery", bnArtist: "Artists", bnArtlib: "DB", bnFav: "Favs",
@@ -2642,7 +2643,8 @@ function genTplRender(){
     }
   }
   if(list){
-    list.innerHTML = GEN_TPLS.map(x=>'<div class="glib-row"><div class="glib-main"><div class="glib-name">' + esc(x.name) + '</div><div class="glib-pos">' + esc(String(x.tags || "").slice(0, 90)) + '</div></div><button class="iconbtn glib-del" data-tpl="' + x.id + '" type="button">✕</button></div>').join("");
+    list.innerHTML = GEN_TPLS.map(x=>'<div class="glib-row"><div class="glib-main"><div class="glib-name">' + esc(x.name) + '</div><div class="glib-pos">' + esc(String(x.tags || "").slice(0, 90)) + '</div></div><button class="iconbtn glib-edit" data-tpl="' + x.id + '" type="button">✎</button><button class="iconbtn glib-del" data-tpl="' + x.id + '" type="button">✕</button></div>').join("");
+    list.querySelectorAll(".glib-edit").forEach(b=>{ b.onclick = ()=>genTplEditStart(b.dataset.tpl); });
     list.querySelectorAll(".glib-del").forEach(b=>{ b.onclick = ()=>genTplDelete(b.dataset.tpl); });
   }
 }
@@ -2687,6 +2689,33 @@ async function genTplAdd(){
     if(r && r.ok) genTplLoad();
     else if(r && r.error) alert(r.error);
   }catch(e){ console.warn("tpl save failed", e); }
+}
+// テンプレート編集：行内フォームで名前・カテゴリ・タグを編集して保存する
+function genTplEditStart(id){
+  const x = GEN_TPLS.find(t2=>t2.id === id); if(!x) return;
+  const list = $("genTplList"); if(!list) return;
+  const rowEl = [...list.querySelectorAll(".glib-row")].find(r=>{
+    const b = r.querySelector(".glib-del"); return b && b.dataset.tpl === id;
+  });
+  if(!rowEl) return;
+  rowEl.innerHTML = '<div class="gtpl-edit">' +
+    '<input class="gen-input gtpl-e-name" value="' + esc(String(x.name || "")).replace(/"/g, "&quot;") + '" placeholder="' + esc(t("genTplNamePrompt")) + '">' +
+    '<select class="gen-input gtpl-e-cat">' + GEN_TPL_CATS.map(c=>'<option value="' + c.id + '"' + ((x.category || "other") === c.id ? " selected" : "") + '>' + esc(LANG === "ja" ? c.ja : c.en) + '</option>').join("") + '</select>' +
+    '<textarea class="gen-text gtpl-e-tags" rows="2">' + esc(String(x.tags || "")) + '</textarea>' +
+    '<div class="gen-row-end"><button class="iconbtn gtpl-e-cancel" type="button">' + esc(t("genTplCancel")) + '</button>' +
+    '<button class="iconbtn primary gtpl-e-save" type="button">' + esc(t("genTplSaveBtn")) + '</button></div></div>';
+  rowEl.querySelector(".gtpl-e-cancel").onclick = ()=>genTplRender();
+  rowEl.querySelector(".gtpl-e-save").onclick = async ()=>{
+    const name = rowEl.querySelector(".gtpl-e-name").value.trim();
+    if(!name){ alert(t("genLibNeedName")); return; }
+    const cat = rowEl.querySelector(".gtpl-e-cat").value;
+    const tags = rowEl.querySelector(".gtpl-e-tags").value;
+    try{
+      const r = await api("/api/tag-templates/save", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({id: x.id, name, category: cat, tags})});
+      if(r && r.ok){ showToast(t("genTplSaved")); genTplLoad(); }
+      else alert((r && r.error) || "error");
+    }catch(e){ alert(String((e && e.message) || e)); }
+  };
 }
 async function genTplDelete(id){
   if(!confirm(t("genTplDeleteConfirm"))) return;
@@ -2863,10 +2892,17 @@ function genPreviewRefresh(){
 }
 (function(){
   const btn = $("genPreviewToggle"); if(!btn) return;
+  try{
+    if(localStorage.getItem("comfinder-gen-preview") === "1"){
+      const box0 = $("genPreviewBox");
+      if(box0){ box0.hidden = false; btn.textContent = t("genPreviewHide"); genPreviewRefresh(); }
+    }
+  }catch(e){}
   btn.onclick = ()=>{
     const box = $("genPreviewBox"); if(!box) return;
     box.hidden = !box.hidden;
     btn.textContent = box.hidden ? t("genPreviewShow") : t("genPreviewHide");
+    try{ localStorage.setItem("comfinder-gen-preview", box.hidden ? "0" : "1"); }catch(e){}
     if(!box.hidden) genPreviewRefresh();
   };
 })();
@@ -2980,6 +3016,8 @@ function genFavInsert(name){
 let GEN_WS = null;
 let GEN_WS_ID = null;
 let GEN_PROG = {active: false, value: 0, max: 0, promptId: null};
+// ETA推定用：ジョブごとに開始時点のステップを基準に平均速度から残り時間を算出する
+let GEN_ETA = {promptId: null, t0: 0, v0: 0};
 let GEN_PROG_URL = null;
 function genWsConnect(){
   if(GEN_WS && (GEN_WS.readyState === 0 || GEN_WS.readyState === 1)) return;
@@ -3013,6 +3051,7 @@ function genWsEvent(m){
   const d = m.data || {};
   if(m.type === "execution_start"){
     GEN_PROG = {active: true, value: 0, max: 0, promptId: (d && d.prompt_id) || null};
+    GEN_ETA = {promptId: null, t0: 0, v0: 0};
     genWsShow();
     if($("genProgLabel")) $("genProgLabel").textContent = t("genProgRunning");
     if($("genProgStep")) $("genProgStep").textContent = "";
@@ -3028,7 +3067,23 @@ function genWsEvent(m){
     GEN_PROG.max = d.max || 0;
     const fill = $("genProgFill");
     if(fill && GEN_PROG.max > 0) fill.style.width = Math.round(100 * GEN_PROG.value / GEN_PROG.max) + "%";
-    if($("genProgStep")) $("genProgStep").textContent = GEN_PROG.max ? (GEN_PROG.value + " / " + GEN_PROG.max) : "";
+    // ETA：開始以来の平均ステップ速度から残り時間を推定（3秒未満のノイズは無視）
+    const _etaNow = Date.now();
+    if(GEN_ETA.promptId !== GEN_PROG.promptId){
+      GEN_ETA = {promptId: GEN_PROG.promptId, t0: _etaNow, v0: GEN_PROG.value || 0};
+    }
+    let etaTxt = "";
+    if(GEN_PROG.max > 0 && (GEN_PROG.value || 0) < GEN_PROG.max){
+      const _etaDt = (_etaNow - GEN_ETA.t0) / 1000;
+      const _etaDv = (GEN_PROG.value || 0) - GEN_ETA.v0;
+      if(_etaDt >= 3 && _etaDv > 0){
+        const etaSec = (GEN_PROG.max - GEN_PROG.value) / (_etaDv / _etaDt);
+        etaTxt = " · " + (etaSec < 90
+          ? t("genEtaSec").replace("{n}", String(Math.max(1, Math.round(etaSec))))
+          : t("genEtaMin").replace("{n}", String(Math.max(1, Math.round(etaSec / 60)))));
+      }
+    }
+    if($("genProgStep")) $("genProgStep").textContent = GEN_PROG.max ? (GEN_PROG.value + " / " + GEN_PROG.max + etaTxt) : "";
     genWsShow();
   }else if(m.type === "execution_success"){
     GEN_PROG.active = false;
@@ -3266,7 +3321,7 @@ function genRecentRender(){
     row.innerHTML = '<span class="gen-fav-empty">' + esc(t("genRecentEmpty")) + '</span>';
     return;
   }
-  list.forEach(x=>{
+  list.forEach((x, ri)=>{
     const c = document.createElement("button");
     c.type = "button"; c.className = "gen-chip";
     const label = document.createElement("span");
@@ -3275,6 +3330,12 @@ function genRecentRender(){
     label.textContent = head.length > 28 ? head.slice(0, 28) + "…" : head;
     c.appendChild(label);
     c.title = String(x.positive || "");
+    const rm = document.createElement("button");
+    rm.type = "button"; rm.className = "gc-x"; rm.textContent = "✕";
+    rm.setAttribute("aria-label", t("genRecentRemove"));
+    rm.title = t("genRecentRemove");
+    rm.onclick = (ev)=>{ ev.stopPropagation(); genRecentRemove(ri); };
+    c.appendChild(rm);
     c.onclick = ()=>{
       genLoadPromptFields(x.positive, x.negative, x.steps, x.width, x.height);
       if(x.recipe_id && GEN_RECIPES.length){
@@ -3288,6 +3349,12 @@ function genRecentRender(){
     };
     row.appendChild(c);
   });
+}
+function genRecentRemove(i){
+  const list = genRecentLoad();
+  list.splice(i, 1);
+  genRecentSave(list);
+  genRecentRender();
 }
 
 // ---------- Generate: キュー行の「フォームへ読込」 ----------
