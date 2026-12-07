@@ -1184,7 +1184,10 @@ async def api_blacklist_save(request):
         data = await request.json()
     except Exception:
         data = {}
-    return _json(G.save_blacklist(data.get("items", [])))
+    items = data.get("items")
+    if not isinstance(items, list):   # {"items": null} 等で TypeError→500 になるのを防止
+        items = []
+    return _json(G.save_blacklist(items))
 
 
 @PromptServer.instance.routes.get(P + "/api/folders")
@@ -1299,6 +1302,8 @@ def _pack_images(data):
     n_candidates = 0
     if data.get("items"):
         for it in data["items"]:
+            if not isinstance(it, dict):   # 非dict混入での AttributeError→500 を防止
+                continue
             fp = G.image_path(it.get("source", "comfyui"), _safe_name(it.get("file", "")))
             if fp:
                 entries.append((fp, ""))

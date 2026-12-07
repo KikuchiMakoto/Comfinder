@@ -68,6 +68,7 @@ def save_settings(webui_root=None, extra=None):
         root = webui_root
         data = dict(extra or {})
     cur = load_settings()
+    old_root = cur.get("webui_root", "")   # 代入前に旧値を退避（代入後比較では常にFalseだった）
     if root is not None:
         root = str(root).strip()
         if root and not os.path.isdir(root):
@@ -86,7 +87,7 @@ def save_settings(webui_root=None, extra=None):
     with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
         json.dump(cur, f, ensure_ascii=False, indent=1)
     # 仅当 WebUI 目录真正变更时才全量重建（其他设置改动不再触发全量重扫）
-    if root is not None and root != cur.get("webui_root") and root:
+    if root is not None and root != old_root and root:
         start_scan("webui", force=True)
     return {"ok": True, "webui_root": cur.get("webui_root", "")}
 
@@ -1765,8 +1766,16 @@ def query(source, q="", model="", sampler="", lora="", steps_min=None, steps_max
             sd = 20260206            # 没传种子时退化成固定顺序（至少是稳定的）
         entries = random.Random(sd).sample(entries, len(entries)) if entries else entries
     total = len(entries)
-    start = (int(page) - 1) * int(page_size)
-    page_entries = entries[start:start + int(page_size)]
+    try:
+        page = max(1, int(page))
+    except Exception:
+        page = 1
+    try:
+        page_size = max(1, int(page_size))
+    except Exception:
+        page_size = 60
+    start = (page - 1) * page_size
+    page_entries = entries[start:start + page_size]
     items = [_format_item(source, _e, rmap, tmap) for _e in page_entries]
     return {"total": total, "page": int(page), "items": items, "ready": ready, "rating_counts": counts}
 
