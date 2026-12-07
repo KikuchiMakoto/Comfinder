@@ -339,7 +339,34 @@
   .swipe-card img.sw-img{
     position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain;
     pointer-events: none; -webkit-user-drag: none; user-drag: none;
+    transition: opacity .16s ease;
   }
+  /* 読み込み中：前のカードの画像残像を見せず Now-loading を表示（誤操作防止） */
+  .swipe-card.sw-loading img.sw-img{opacity:0}
+  /* 失敗時も残像を見せない（オーバーレイの失敗文言＋再試行ボタンのみ） */
+  .swipe-card.sw-loaderr img.sw-img{opacity:0}
+  .sw-load{
+    position:absolute; inset:0; z-index:5; display:flex; align-items:center; justify-content:center;
+    pointer-events:none;
+  }
+  .sw-load-box{
+    display:flex; flex-direction:column; align-items:center; gap:9px;
+    padding:13px 17px; border-radius:14px;
+    background:rgba(10,12,18,.5); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+    border:1px solid rgba(255,255,255,.12);
+  }
+  .sw-spin{
+    width:24px; height:24px; border-radius:50%;
+    border:3px solid rgba(255,255,255,.22); border-top-color:rgba(255,255,255,.92);
+    animation:swspin .8s linear infinite;
+  }
+  @keyframes swspin{to{transform:rotate(360deg)}}
+  .sw-load-txt{color:rgba(255,255,255,.92); font-size:12px; font-weight:700; letter-spacing:.02em; white-space:nowrap;}
+  .sw-retry{pointer-events:auto; padding:5px 14px !important; font-size:12px !important;}
+  .swipe-card.sw-loaderr .sw-spin{display:none}
+  /* ライトボックス（モーダル）の Now-loading オーバーレイ */
+  .lb-load{position:absolute; inset:0; z-index:3; display:flex; align-items:center; justify-content:center; pointer-events:none;}
+  .lb-load.sw-loaderr .sw-spin{display:none}
   .sw-top-chips{
     position: absolute; top: 10px; left: 10px; right: 96px; z-index: 3;
     display: flex; flex-wrap: wrap; gap: 5px; pointer-events: none;
@@ -1228,10 +1255,24 @@
       <div class="swipe-card back" id="swCardBack" hidden>
         <canvas class="sw-bg-canvas" id="swBackBlur" width="240" height="240"></canvas>
         <img class="sw-img" id="swBackImg" alt="">
+        <div class="sw-load" id="swBackLoad" hidden>
+          <div class="sw-load-box">
+            <div class="sw-spin"></div>
+            <div class="sw-load-txt" id="swBackLoadTxt"></div>
+            <button class="iconbtn sw-retry" id="swBackRetry" type="button" hidden></button>
+          </div>
+        </div>
       </div>
       <div class="swipe-card front" id="swCardFront" hidden>
         <canvas class="sw-bg-canvas" id="swFrontBlur" width="240" height="240"></canvas>
         <img class="sw-img" id="swFrontImg" alt="">
+        <div class="sw-load" id="swFrontLoad" hidden>
+          <div class="sw-load-box">
+            <div class="sw-spin"></div>
+            <div class="sw-load-txt" id="swFrontLoadTxt"></div>
+            <button class="iconbtn sw-retry" id="swFrontRetry" type="button" hidden></button>
+          </div>
+        </div>
         <div class="sw-top-chips" id="swTopChips"></div>
         <div class="sw-stamp left" id="swStampLeft">REMOVE</div>
         <div class="sw-stamp right" id="swStampRight">★1 KEEP</div>
@@ -1766,6 +1807,12 @@
       <div class="lb-bg-vignette"></div>
       <button class="nav prev" id="prev" type="button" title="前の画像 (↑)">▲</button>
       <img id="mimg" alt="">
+      <div class="lb-load" id="lbLoad" hidden>
+        <div class="sw-load-box">
+          <div class="sw-spin"></div>
+          <div class="sw-load-txt" id="lbLoadTxt"></div>
+        </div>
+      </div>
       <button class="nav next" id="next" type="button" title="次の画像 (↓)">▼</button>
       <div class="yt-bottom-grad"></div>
       <div class="yt-caption" id="ytCaption">
@@ -1843,6 +1890,7 @@ const I18N = {
     bnSwipe: "スワイプ", bnGallery: "ギャラリー", bnArtist: "絵師", bnArtlib: "絵師DB", bnFav: "お気に入り",
     rfUnrated: "未評価", rfRated: "★ 評価済み", rfAll: "すべて", rfTrash: "ゴミ箱", randReshuffle: "↻ シャッフル",
     swDetail: "詳細", swDoneTitle: "未評価の画像はありません", swDoneDesc: "新規画像が生成されるとリアルタイムで自動的にカードが追加されます。",
+    swLoadFail: "読み込みに失敗しました", swRetry: "再試行",
     swGoGal: "ギャラリーを見る", swCheckNow: "↻ 新着を確認",
     trashHint: "ゴミ箱タグが付いた画像です（ディスク上には残っています）。復元または完全削除できます。",
     alSearchPh: "絵師名で検索（例：dairi）…", alThemePh: "題材・版権キーワード…", alLoading: "クリックで絵師DBを読み込み…",
@@ -1954,6 +2002,7 @@ const I18N = {
     bnSwipe: "Swipe", bnGallery: "Gallery", bnArtist: "Artists", bnArtlib: "DB", bnFav: "Favs",
     rfUnrated: "Unrated", rfRated: "★ Rated", rfAll: "All", rfTrash: "Trash", randReshuffle: "↻ Shuffle",
     swDetail: "Info", swDoneTitle: "All caught up!", swDoneDesc: "New images appear here automatically in real time as you generate them.",
+    swLoadFail: "Failed to load", swRetry: "Retry",
     swGoGal: "Open Gallery", swCheckNow: "↻ Check Now",
     trashHint: "Images tagged as Trash (still on disk). Restore or permanently delete them.",
     alSearchPh: "Search artist name (e.g. dairi)…", alThemePh: "Theme/copyright keyword…", alLoading: "Click to load artist DB…",
@@ -4483,6 +4532,7 @@ async function lbClose(){
   LB_RANDOM_MODE = false;
   LB_FROM_SWIPE = false;
   pauseVideos();
+  lbSetLoading(false);
   setYtRateMenuOpen(false);
   setLbInfoOpen(false);
   if(document.fullscreenElement){ try{ document.exitFullscreen(); }catch(e){} }
@@ -4748,6 +4798,43 @@ window.addEventListener("resize", ()=>{
   }
 }, {passive:true});
 
+// ライトボックスの Now-loading / 失敗表示（前画像の残像誤認防止）
+function lbSetLoading(state){ // true=読み込み中, false=非同期で消す, "err"=失敗表示
+  const el = $("lbLoad"); if(!el) return;
+  const txt = $("lbLoadTxt");
+  if(state === false){ el.hidden = true; el.classList.remove("sw-loaderr"); return; }
+  el.hidden = false;
+  if(state === "err"){
+    el.classList.add("sw-loaderr");
+    if(txt) txt.textContent = t("swLoadFail");
+  } else {
+    el.classList.remove("sw-loaderr");
+    if(txt) txt.textContent = t("loading");
+  }
+}
+
+// インプレースのメディア切替：読込完了まで前媒体の残像を隠す（誤削除・誤評価防止）。
+// 失敗時は不透明度 0 のまま＝要素自身の失败状態を見せる（前画像の残像は出さない）。
+function swapMediaSrc(media, url, isVideo){
+  const tok = (media._swapTok = (media._swapTok || 0) + 1);
+  media.onload = null; media.onerror = null; media.onloadeddata = null;
+  media.style.transition = "none";
+  media.style.opacity = "0";
+  const reveal = ()=>{ if(media._swapTok !== tok) return; media.style.transition = ""; media.style.opacity = "1"; };
+  const fail = ()=>{ if(media._swapTok !== tok) return; media.style.transition = ""; };
+  if(isVideo){
+    media.onloadeddata = reveal;
+    media.onerror = fail;
+    media.src = url;
+    media.load();
+  } else {
+    media.onload = reveal;
+    media.onerror = fail;
+    media.src = url;
+    if(media.complete && media.naturalWidth) reveal();   // キャッシュ済みなら即時表示
+  }
+}
+
 function openLightbox(idx, opts){
   const it = LB_ITEMS[idx]; if(!it) return;
   pauseVideos();   // 切换前先停掉上一个视频（防止声音残留）
@@ -4762,6 +4849,15 @@ function openLightbox(idx, opts){
       imgBox.replaceWith(v);
     }
     const v = $("mimg");
+    // 前フレームの残像を見せない：ロード完了まで非表示＋Now-loading（誤操作防止）
+    const tok = (v._lbTok = (v._lbTok || 0) + 1);
+    v.onloadeddata = null; v.onerror = null;
+    v.style.transition = "none";
+    v.style.opacity = "0";
+    lbSetLoading(true);
+    const revealV = ()=>{ if(v._lbTok !== tok) return; lbSetLoading(false); v.style.transition = ""; v.style.opacity = "1"; };
+    v.onloadeddata = revealV;
+    v.onerror = ()=>{ if(v._lbTok !== tok) return; lbSetLoading("err"); v.style.transition = ""; };
     v.src = imgUrl(lbSrcOf(it), it.file);
     v.load();
   } else {
@@ -4773,21 +4869,29 @@ function openLightbox(idx, opts){
     const im = $("mimg");
     im.classList.remove("dragging");
     const lbImgUrl = thumbUrl(lbSrcOf(it), it.file, it.mtime, "xl");
-    if(opts && opts.dir){
-      im.style.transition = "none";
-      im.style.transform = `translate3d(0, ${opts.dir > 0 ? 36 : -36}px, 0)`;
-      im.style.opacity = "0.35";
-      im.src = lbImgUrl;
-      void im.offsetWidth;
+    // 前画像の残像を見せない：ロード完了まで非表示＋Now-loading（誤削除防止）。
+    // 方向スワイプ時の入场アニメはロード完了後に再生する。
+    const tok = (im._lbTok = (im._lbTok || 0) + 1);
+    im.onload = null; im.onerror = null;
+    im.style.transition = "none";
+    im.style.transform = "";
+    im.style.opacity = "0";
+    lbSetLoading(true);
+    const reveal = ()=>{
+      if(im._lbTok !== tok) return;
+      lbSetLoading(false);
+      if(opts && opts.dir){
+        im.style.transform = `translate3d(0, ${opts.dir > 0 ? 36 : -36}px, 0)`;
+        void im.offsetWidth;
+      }
       im.style.transition = "";
       im.style.transform = "";
       im.style.opacity = "1";
-    } else {
-      im.style.transition = "";
-      im.style.transform = "";
-      im.style.opacity = "1";
-      im.src = lbImgUrl;
-    }
+    };
+    im.onload = reveal;
+    im.onerror = ()=>{ if(im._lbTok !== tok) return; lbSetLoading("err"); im.style.transition = ""; };
+    im.src = lbImgUrl;
+    if(im.complete && im.naturalWidth) reveal();   // キャッシュ済みなら即時表示
   }
   $("mfile").textContent = it.file;
   if($("mDel")) $("mDel").textContent = t("delBtn");
@@ -5560,7 +5664,7 @@ async function artNextCover(a, dir){
   ART_COVER_IDX[key] = ((ART_COVER_IDX[key]||0) + dir + list.length) % list.length;
   const d = document.querySelector(`.artist-card[data-key="${CSS.escape(key)}"]`);
   if(d){
-    d.querySelector(".ac-cover img").src = thumbUrl("comfyui", list[ART_COVER_IDX[key]]);
+    swapMediaSrc(d.querySelector(".ac-cover img"), thumbUrl("comfyui", list[ART_COVER_IDX[key]]), false);
     d.querySelector(".ac-idx").textContent = `${(ART_COVER_IDX[key]||0)+1}/${list.length}`;
   }
 }
@@ -5748,8 +5852,8 @@ function aiOpenBig(it){
   const isVideo = it.type === "video" || /\.(mp4|webm|mov|mkv|avi|gif)$/i.test(it.file||"");
   const img = $("aiBigImg"), vid = $("aiBigVideo");
   img.hidden = isVideo; vid.hidden = !isVideo;
-  if(isVideo){ vid.src = imgUrl("comfyui", it.file); vid.load(); }
-  else { img.src = thumbUrl("comfyui", it.file, it.mtime, "xl"); vid.removeAttribute("src"); }
+  if(isVideo){ swapMediaSrc(vid, imgUrl("comfyui", it.file), true); }
+  else { swapMediaSrc(img, thumbUrl("comfyui", it.file, it.mtime, "xl"), false); vid.removeAttribute("src"); }
   // 右侧切到图片参数
   $("aiInfoPanel").hidden = true;
   $("aiImgPanel").hidden = false;
@@ -6011,8 +6115,8 @@ function awmShowMeta(it){
   $("awmPhEmpty").hidden = true;
   const img = $("awmPhImg"), vid = $("awmPhVideo");
   img.hidden = isVideo; vid.hidden = !isVideo;
-  if(isVideo){ vid.src = imgUrl("comfyui", it.file); vid.load(); }
-  else { img.src = thumbUrl("comfyui", it.file, it.mtime, "xl"); vid.removeAttribute("src"); }
+  if(isVideo){ swapMediaSrc(vid, imgUrl("comfyui", it.file), true); }
+  else { swapMediaSrc(img, thumbUrl("comfyui", it.file, it.mtime, "xl"), false); vid.removeAttribute("src"); }
   // 参数
   const meta = $("awmMeta"); meta.hidden = false;
   $("awmMetaName").textContent = it.file.split("/").pop();
@@ -6436,7 +6540,7 @@ async function alNextCover(a, dir){
   const d = document.querySelector(`.al-card[data-key="${CSS.escape(k)}"]`);
   if(d){
     const img = d.querySelector(".ac-cover img");
-    if(img) img.src = thumbUrl("comfyui", list[AL_COVER_IDX[k]]);
+    if(img) swapMediaSrc(img, thumbUrl("comfyui", list[AL_COVER_IDX[k]]), false);
     const idxEl = d.querySelector(".ac-idx");
     if(idxEl) idxEl.textContent = `${(AL_COVER_IDX[k]||0)+1}/${list.length}`;
   }
@@ -6585,11 +6689,55 @@ function swPreloadAhead(){
   }
 }
 
-function swApplyCardData(cardEl, imgEl, blurCanvas, it){
-  const uLarge = thumbUrl("comfyui", it.file, it.mtime, "xl");
-  const uBlur = thumbUrl("comfyui", it.file, it.mtime, "xs");
+// カードの画像ロード状態をボタンロックに反映（読み込み中は評価操作を不可＝誤削除防止）
+function swSyncActionLock(){
+  const front = $("swCardFront");
+  const loading = Boolean(front && front.classList.contains("sw-loading"));
+  const hasCur = Boolean(SW.items[SW.idx]);
+  ["swBtnRemove","swBtnStar1","swBtnStar2","swBtnStar3"].forEach(id=>{
+    const b = $(id); if(b) b.disabled = loading || !hasCur;
+  });
+}
+
+function swApplyCardData(cardEl, imgEl, blurCanvas, it, bust){
+  let uLarge = thumbUrl("comfyui", it.file, it.mtime, "xl");
+  let uBlur = thumbUrl("comfyui", it.file, it.mtime, "xs");
+  if(bust){ const r = "&_r=" + Date.now(); uLarge += r; uBlur += r; }
+  // 世代トークン：連続適用時に古いロードイベントが新しい状態を上書きするのを防ぐ
+  const gen = (imgEl._swGen = (imgEl._swGen || 0) + 1);
+  const loadEl = cardEl.querySelector(".sw-load");
+  const txtEl = loadEl ? loadEl.querySelector(".sw-load-txt") : null;
+  const retryEl = loadEl ? loadEl.querySelector(".sw-retry") : null;
   imgEl.decoding = "async";
+  imgEl.onload = null;
+  imgEl.onerror = null;
+  const done = ()=>{
+    if(imgEl._swGen !== gen) return;
+    cardEl.classList.remove("sw-loading", "sw-loaderr");
+    if(loadEl) loadEl.hidden = true;
+    if(retryEl) retryEl.hidden = true;
+    swSyncActionLock();
+  };
+  const failed = ()=>{
+    if(imgEl._swGen !== gen) return;
+    cardEl.classList.remove("sw-loading");
+    cardEl.classList.add("sw-loaderr");
+    if(loadEl) loadEl.hidden = false;
+    if(txtEl) txtEl.textContent = t("swLoadFail");
+    if(retryEl){ retryEl.hidden = false; retryEl.textContent = t("swRetry"); }
+    swSyncActionLock();
+  };
+  imgEl.onload = done;
+  imgEl.onerror = failed;
+  // 前カードの残像を見せない：ロード完了まで画像を隠し Now-loading を表示する
+  cardEl.classList.remove("sw-loaderr");
+  cardEl.classList.add("sw-loading");
+  if(loadEl) loadEl.hidden = false;
+  if(txtEl) txtEl.textContent = t("loading");
+  if(retryEl) retryEl.hidden = true;
+  swSyncActionLock();
   imgEl.src = uLarge;
+  if(imgEl.complete && imgEl.naturalWidth) done();   // キャッシュ済みなら即時完了
   if(!blurCanvas) return;
   blurCanvas._edgeSrc = uBlur;
   const im = new Image();
@@ -6631,7 +6779,8 @@ function swRender(){
   }
   swUpdateUndoBtn();
   const hasCur = Boolean(cur);
-  ["swBtnRemove","swBtnStar1","swBtnStar2","swBtnStar3","swInfoBtn"].forEach(id=>{ if($(id)) $(id).disabled = !hasCur; });
+  ["swInfoBtn"].forEach(id=>{ if($(id)) $(id).disabled = !hasCur; });
+  swSyncActionLock();
 
   if(!cur){
     front.hidden = true;
@@ -6799,6 +6948,10 @@ function swRemoveFileFromDeck(file){
 
 async function swDoAction(action, viaDrag){
   if(SW.busy) return;
+  // 前面カードが読み込み中（画像が見えない）間は評価を受理しない＝誤削除防止。
+  // エラー状態（sw-loaderr）はドラッグでのスキップを許容する。
+  const _fe = $("swCardFront");
+  if(_fe && _fe.classList.contains("sw-loading")) return;
   const it = SW.items[SW.idx];
   if(!it) return;
   SW.busy = true;
@@ -6907,6 +7060,9 @@ $("swBtnStar3").onclick = ()=>swDoAction(3, false);
 
 $("swBtnGoGal").onclick = ()=>activateTab("comfyui");
 $("swBtnCheckNow").onclick = ()=>manualLiveCheck();
+// 読み込み失敗時の再試行（キャッシュバスター付きで再リクエスト）
+$("swFrontRetry").onclick = (e)=>{ e.stopPropagation(); const it = SW.items[SW.idx]; if(it) swApplyCardData($("swCardFront"), $("swFrontImg"), $("swFrontBlur"), it, true); };
+$("swBackRetry").onclick = (e)=>{ e.stopPropagation(); const it = SW.items[SW.idx + 1]; if(it) swApplyCardData($("swCardBack"), $("swBackImg"), $("swBackBlur"), it, true); };
 
 function swOpenDetail(withInfo){
   const cur = SW.items[SW.idx];
@@ -6931,7 +7087,7 @@ $("swInfoBtn").onclick = (e)=>{ e.stopPropagation(); swOpenDetail(true); };
   let active = false, moved = false, startX = 0, startY = 0, dx = 0, dy = 0, pointerId = null;
 
   function isOverlayCtrl(target){
-    return Boolean(target && target.closest("#swInfoBtn, #swDock, #swFloatHud, #swEmpty"));
+    return Boolean(target && target.closest("#swInfoBtn, #swDock, #swFloatHud, #swEmpty, .sw-retry"));
   }
 
   // Aggressive Sleipnir touch gesture suppression inside stage (except overlay controls)
@@ -6954,6 +7110,7 @@ $("swInfoBtn").onclick = (e)=>{ e.stopPropagation(); swOpenDetail(true); };
     if(e.button && e.button !== 0) return;
     if(isOverlayCtrl(e.target)) return;
     if(SW.busy || front.hidden) return;
+    if(front.classList.contains("sw-loading")) return;   // 読み込み中のドラッグ開始を防止
     // Edge guard (12px) to avoid accidental edge-swipe misfires
     if(e.clientX < 12 || e.clientX > window.innerWidth - 12) return;
     active = true; moved = false; dx = 0; dy = 0;
