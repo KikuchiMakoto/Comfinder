@@ -9,7 +9,7 @@ authors = [{ name = "ainghhh" }]
 keywords = ["comfyui", "comfinder", "gallery", "image-browser"]
 
 [project.urls]
-Repository = "https://github.com/ainghhh/Gallery-for-ComfyUI"
+Repository = "https://github.com/KikuchiMakoto/Comfinder"
 
 [tool.comfy]
 PublisherId = "ainghhh"

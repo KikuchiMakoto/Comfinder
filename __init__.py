@@ -96,7 +96,9 @@ async def page_index(request):
     fp = os.path.join(WEB_DIR, "index.html")
     if os.path.isfile(fp):
         resp = web.FileResponse(fp)
-        resp.headers["Cache-Control"] = "no-store"
+        # no-cache: ETag/Last-Modified（aiohttp自動）による304再検証を許可。
+        # no-store だとリロードのたびに 426KB を全送りにしていた。
+        resp.headers["Cache-Control"] = "no-cache"
         return resp
     return web.Response(status=404, text="index.html not found")
 
@@ -1084,7 +1086,9 @@ async def api_image(request):
         tier = t_arg if t_arg in G.THUMB_TIERS else G.DEFAULT_THUMB_TIER
         tp = await asyncio.to_thread(G.ensure_thumb, source, file, tier)
         if tp and os.path.isfile(tp):
-            cc = "private, max-age=604800, immutable" if request.query.get("v") else "private, max-age=3600"
+            # ?v=（ソースのバージョン）付きURLは実質不変 → 1年immutable。
+            # vなしは同名再生成があり得るので1時間再検証。
+            cc = "public, max-age=31536000, immutable" if request.query.get("v") else "private, max-age=3600"
             return web.FileResponse(tp, headers={"Content-Type": "image/webp", "Cache-Control": cc})
     fp = G.image_path(source, file)
     if not fp:
