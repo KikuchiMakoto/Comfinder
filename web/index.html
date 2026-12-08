@@ -7754,9 +7754,36 @@ function handleLiveEvent(msg){
         setCountDisplay(TOTAL);
       }
     }
+  } else if(msg.type === "scan_progress"){
+    // P1: スキャン進捗のWSプッシュ（1.8秒ポーリングの代替表示）
+    const total = msg.total || 0, scanned = msg.scanned || 0;
+    const pct = total ? Math.round(scanned / total * 100) : 0;
+    $("indexBar").hidden = false;
+    $("indexFill").style.width = pct + "%";
+    $("indexText").textContent = `${scanned}/${total} (${pct}%)`;
+  } else if(msg.type === "index_updated"){
+    // A5: 旧来は配信されるも未処理だったイベント。完了時は後始末を実行する。
+    $("indexBar").hidden = true;
+    afterIndexReady(msg.source, msg.total);
   } else if(msg.type === "state_changed"){
     syncCardRatingInDom(msg.file, msg.rating);
   }
+}
+
+// 索引再構築完了後の後始末（モデル/サンプラー/LoRA/統計の再読込＋ビュー更新）。
+// WS index_updated と _bootScan のポーリングfallbackの両方から呼ばれ、
+// 2秒の時間ガードで二重実行を防ぐ。
+let LAST_READY_AT = 0;
+async function afterIndexReady(source, total){
+  const now = Date.now();
+  if(now - LAST_READY_AT < 2000) return;
+  LAST_READY_AT = now;
+  await loadModels(); await loadSamplers(); await loadLoras(); await loadStats();
+  if(CUR_VIEW === "swipe"){
+    if(!SW.loadedOnce || !SW.items.length) await swLoad(true);
+    else await swLoad(false);
+  }
+  if(CUR_VIEW === "main") await load(false);
 }
 
 async function startLongPoll(){
@@ -7882,7 +7909,11 @@ async function _bootScan(skipFirst){
     if(CUR_VIEW === "swipe") await swLoad(false);
     else if(CUR_VIEW === "main") await load(false);
   }
+  let _bootTick = 0;
   const iv = setInterval(async ()=>{
+    _bootTick++;
+    // WS接続中 progress/完了はイベントで届くため、fallbackポーリングは9秒間隔に減衰
+    if(LIVE_MODE === "ws" && (_bootTick % 5 !== 1)) return;
     try{
       const st = await api("/api/status");
       const c = st.comfyui || {};
@@ -7904,12 +7935,7 @@ async function _bootScan(skipFirst){
       }
       if(cur.busy) return;
       clearInterval(iv);
-      await loadModels(); await loadSamplers(); await loadLoras(); await loadStats();
-      if(CUR_VIEW === "swipe"){
-        if(!SW.loadedOnce || !SW.items.length) await swLoad(true);
-        else await swLoad(false);
-      }
-      if(CUR_VIEW === "main") await load(false);
+      await afterIndexReady(SRC, cur.total);
     }catch(e){}
   }, 1800);
 }
