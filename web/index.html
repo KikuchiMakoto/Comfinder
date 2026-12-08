@@ -3064,6 +3064,7 @@ function genWsEvent(m){
   }else if(m.type === "execution_error" || m.type === "execution_interrupted"){
     GEN_PROG.active = false;
     if($("genProgLabel")) $("genProgLabel").textContent = t("genProgError");
+    genQueueRefresh();   // 失敗/中断時もキューを即時更新（旧: 4秒polling待ちでstale）
   }
 }
 function genWsPreview(buf){
