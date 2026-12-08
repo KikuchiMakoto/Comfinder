@@ -927,23 +927,6 @@ async def api_stats(request):
     return _json(G.stats())
 
 
-@PromptServer.instance.routes.get(P + "/api/fav")
-async def api_fav_list(request):
-    return _json({"items": [{"source": a, "file": b} for a, b in G._fav_set()]})
-
-
-@PromptServer.instance.routes.post(P + "/api/fav")
-async def api_fav_toggle(request):
-    try:
-        data = await request.json()
-    except Exception:
-        data = {}
-    if not isinstance(data, dict):
-        data = {}
-    r = G.save_fav(data.get("source", "comfyui"), _safe_name(data.get("file", "")), bool(data.get("on", True)))
-    return _json(r)
-
-
 @PromptServer.instance.routes.post(P + "/api/delete")
 async def api_delete(request):
     try:

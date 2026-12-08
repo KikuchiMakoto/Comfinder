@@ -838,31 +838,6 @@ def scan_status(source):
 # ---------------------------------------------------------------------------
 # 查询
 # ---------------------------------------------------------------------------
-def _fav_set():
-    """お気に入り集合。save_fav と同じ folders.json「默认收藏」を正とする
-    （旧 favorites.json は書き込み側のいないレガシーだった）。"""
-    try:
-        data = load_folders()
-        return {(str(k.get("source", "comfyui")), str(k.get("file", "")))
-                for k in (data.get("默认收藏") or []) if isinstance(k, dict)}
-    except Exception:
-        return set()
-
-
-def save_fav(source, file, on):
-    """普通星标 = 收藏到「默认收藏」文件夹"""
-    key = {"source": source, "file": file}
-    data = load_folders()
-    data.setdefault("默认收藏", [])
-    if on:
-        if key not in data["默认收藏"]:
-            data["默认收藏"].append(key)
-    else:
-        data["默认收藏"] = [k for k in data["默认收藏"] if k != key]
-    save_folders(data)
-    return {"ok": True}
-
-
 # ---------------------------------------------------------------------------
 # レーティング（1★ / 2★ / 3★） & ゴミ箱タグ 永続化
 # ---------------------------------------------------------------------------
