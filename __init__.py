@@ -5,7 +5,7 @@ Comfinder —— ComfyUI カスタムノード・高速スワイプ＆ギャラ�
 - ComfyUI キャンバスに「Comfinder」ノードを追加 → 「Comfinder を開く」ボタン → 新規タブで開く
 - スワイプ仕分け（未評価 / ★1〜3 / ゴミ箱）とギャラリー検索・閲覧を ComfyUI プロセス内で提供
 """
-import os, json, threading, zipfile, datetime, asyncio, time, tempfile, re, heapq, random
+import os, json, threading, zipfile, datetime, asyncio, time, tempfile, re, heapq, random, hashlib, gzip
 
 from server import PromptServer
 from aiohttp import web
@@ -52,6 +52,37 @@ __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]
 # ルーティング
 # ---------------------------------------------------------------------------
 P = "/comfinder"
+
+# RFC 9110 §8.4.1: /comfinder 自身の JSON/HTML/JS レスポンスのみ gzip する。
+# ComfyUI の --enable-compress-response-body は本インスタンスで無効であり、
+# 同梱 compress_body は FileResponse (.body=None) も対象外のため、
+# パス前方一致でスコープを絞った小型ミドルウェアを追加する（他エンドポイントへの
+# 副作用ゼロ）。Range付きリクエストは圧縮と競合するため除外。
+_COMPRESSIBLE_PREFIXES = ("application/json", "text/plain", "text/html",
+                          "text/javascript", "application/javascript",
+                          "application/manifest+json")
+
+
+@web.middleware
+async def _comfinder_compress(request, handler):
+    resp = await handler(request)
+    try:
+        if (request.path.startswith(P)
+                and isinstance(resp, web.Response)
+                and not resp.headers.get("Content-Encoding")   # 手動圧縮済みは二重にしない
+                and not request.headers.get("Range")
+                and "gzip" in request.headers.get("Accept-Encoding", "")
+                and any(str(resp.content_type or "").startswith(t) for t in _COMPRESSIBLE_PREFIXES)):
+            resp.enable_compression()
+            if "accept-encoding" not in str(resp.headers.get("Vary", "")).lower():
+                v = resp.headers.get("Vary")
+                resp.headers["Vary"] = (v + ", Accept-Encoding") if v else "Accept-Encoding"
+    except Exception:
+        pass
+    return resp
+
+
+PromptServer.instance.app.middlewares.append(_comfinder_compress)
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 
 
@@ -95,9 +126,28 @@ async def legacy_index_redirect(request):
 async def page_index(request):
     fp = os.path.join(WEB_DIR, "index.html")
     if os.path.isfile(fp):
+        st = os.stat(fp)
+        etag = '"%x-%x"' % (st.st_mtime_ns, st.st_size)
+        # no-cache: ETagによる304再検証を許可（no-store だとリロードのたび
+        # 426KB を全送りにしていた）。
+        if request.headers.get("If-None-Match", "") == etag:
+            return web.Response(status=304, headers={"ETag": etag})
+        # FileResponse は enable_compression() が効かない（.body=None でストリーム
+        # 配信）ため、gzip 対応時は手動圧縮して返す。426KB→約90KB。
+        if ("gzip" in request.headers.get("Accept-Encoding", "")
+                and not request.headers.get("Range")):
+            with open(fp, "rb") as f:
+                raw = f.read()
+            gz = gzip.compress(raw, 6)
+            if len(gz) < len(raw):
+                resp = web.Response(body=gz, content_type="text/html")
+                resp.headers["Content-Encoding"] = "gzip"
+                resp.headers["Vary"] = "Accept-Encoding"
+                resp.headers["ETag"] = etag
+                resp.headers["Cache-Control"] = "no-cache"
+                return resp
         resp = web.FileResponse(fp)
-        # no-cache: ETag/Last-Modified（aiohttp自動）による304再検証を許可。
-        # no-store だとリロードのたびに 426KB を全送りにしていた。
+        resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         return resp
     return web.Response(status=404, text="index.html not found")
@@ -690,6 +740,21 @@ async def api_status(request):
 async def api_gallery(request):
     q = request.query
     source = q.get("source", "comfyui")
+    # RFC 9111: ETag = 索引seq＋派生データmtime＋クエリ文字列。条件付きGETで
+    # 同一クエリの再取得を304にする（53KB級のJSONを回さない）。
+    st = G.scan_status(source)
+    stamp = "".join(str(x) for x in G.derived_data_stamp())
+    qhash = hashlib.md5((request.rel_url.query_string or "").encode()).hexdigest()[:12]
+    etag = '"%s-%s-%s"' % (st.get("seq", 0), stamp, qhash)
+    inm = request.headers.get("If-None-Match", "")
+    if inm:
+        for x in inm.split(","):
+            x = x.strip()
+            if x.startswith("W/"):
+                x = x[2:]
+            if x == etag:
+                return web.Response(status=304, headers={"ETag": etag})
+    _t0 = time.perf_counter()
     r = G.query(
         source,
         q=q.get("q", ""),
@@ -714,7 +779,11 @@ async def api_gallery(request):
         artist_min=_int(q.get("artist_min")),
         rating=q.get("rating", ""),
     )
-    return _json(r)
+    resp = _json(r)
+    resp.headers["ETag"] = etag
+    # W3C Server-Timing: 本番で遅いクエリを即特定できるようにする
+    resp.headers["Server-Timing"] = "gallery;dur=%.1f" % ((time.perf_counter() - _t0) * 1000.0)
+    return resp
 
 
 @PromptServer.instance.routes.get(P + "/api/gallery/random")
@@ -1093,7 +1162,8 @@ async def api_image(request):
     fp = G.image_path(source, file)
     if not fp:
         return _json({"error": "not found"}, 404)
-    return web.FileResponse(fp)
+    # ETag/Last-Modified は aiohttp が自動付与（304再検証可）。1時間後は要再検証。
+    return web.FileResponse(fp, headers={"Cache-Control": "public, max-age=3600"})
 
 
 @PromptServer.instance.routes.get(P + "/api/image/open-folder")

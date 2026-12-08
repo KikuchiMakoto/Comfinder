@@ -873,6 +873,19 @@ def scan_status(source):
 # ---------------------------------------------------------------------------
 RATINGS_FILE = os.path.join(USERDATA, "ratings.json")
 TRASHED_FILE = os.path.join(USERDATA, "trashed.json")
+
+
+def derived_data_stamp():
+    """rating/ゴミ箱/フォルダなど派生データの mtime_ns タプル。
+    索引 seq はスキャン系の変更しか反映しないため、ETag の無効化キーに使う
+    （rating操作で gallery の条件付きGETが stale 304 になるのを防ぐ）。"""
+    out = []
+    for fp in (RATINGS_FILE, TRASHED_FILE, os.path.join(USERDATA, "folders.json")):
+        try:
+            out.append(os.stat(fp).st_mtime_ns)
+        except OSError:
+            out.append(0)
+    return tuple(out)
 _ratings_cache = None
 _ratings_lock = threading.Lock()
 _trashed_cache = None
