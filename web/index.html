@@ -2264,8 +2264,14 @@ let FAV_FOLDER = "默认收藏", FAV_PAGE = 1, FAV_ITEMS = [], SEL = new Set(), 
 
 function esc(s){ return String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function debounce(fn, ms){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a), ms); }; }
+// RFC 9111: /api/gallery の条件付きGET。サーバーETag（索引seq＋派生データmtime
+// ＋クエリハッシュ）を保持し、不変なら304で再送を節約する。
+const _GAL_ETAG = new Map();
 async function api(path, opts){
-  const r = await fetch(API + path, opts);
+  const galGet = !opts && path.startsWith("/api/gallery");
+  const cached = galGet ? _GAL_ETAG.get(path) : null;
+  const r = await fetch(API + path, cached ? {headers: {"If-None-Match": cached.etag}} : opts);
+  if(galGet && r.status === 304){ return cached.data; }
   let body = null;
   try{ body = await r.json(); }catch(e){}
   if(!r.ok){
@@ -2273,6 +2279,10 @@ async function api(path, opts){
     // を投げる旧実装では「400」等の無意味なエラーになっていた）
     const msg = body && (body.error || body.detail) ? String(body.error || body.detail) : String(r.status);
     throw new Error(msg);
+  }
+  if(galGet){
+    const et = r.headers.get("ETag");
+    if(et){ if(_GAL_ETAG.size > 24) _GAL_ETAG.clear(); _GAL_ETAG.set(path, {etag: et, data: body}); }
   }
   return body;
 }
