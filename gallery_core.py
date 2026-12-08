@@ -638,7 +638,14 @@ def _scan_directory_impl(source, root, parser, exts=IMAGE_EXTS):
             _indexes[source] = {"entries": [], "ready": False, "busy": True,
                                 "seq": int((cur or {}).get("seq") or 0),
                                 "total": total, "scanned": 0}
-    new_entries = []
+    # P2: stat＋キャッシュ判定は逐次（軽量）、parser(fp) はミス分のみ
+    # ThreadPoolExecutor で並列実行し slots の順序を維持する。
+    # read_png_texts のファイルI/Oと json.loads はGILを解放する区間があり、
+    # スレッド並列で実効速度が上がる（24CPU環境では8worker上限）。
+    from concurrent.futures import ThreadPoolExecutor
+    slots = [None] * len(files)
+    todo = []
+    done = 0
     for i, fp in enumerate(files):
         try:
             st = os.stat(fp)
@@ -649,15 +656,38 @@ def _scan_directory_impl(source, root, parser, exts=IMAGE_EXTS):
         cached_e = cache_map.get(key)
         if (cached_e and cached_e.get("_k") == [st.st_mtime_ns, st.st_size]
                 and cached_e.get("pv") == _PARSE_VERSION):
-            new_entries.append(cached_e)
+            slots[i] = cached_e
+            done += 1
         else:
-            entry = parser(fp)
-            entry.update({"file": rel, "mtime": st.st_mtime, "size": st.st_size,
-                          "_k": [st.st_mtime_ns, st.st_size], "pv": _PARSE_VERSION})
-            new_entries.append(entry)
-        if i % 200 == 0:
-            with _indexes_lock:
-                _indexes[source]["scanned"] = i
+            todo.append((i, fp, st, rel))
+    with _indexes_lock:
+        if _indexes.get(source) is not None:
+            _indexes[source]["scanned"] = done
+    if todo:
+        def _parse_one(item):
+            i2, fp2, st2, rel2 = item
+            try:
+                entry = parser(fp2)
+            except Exception:
+                # 1ファイルの解析失敗でスキャン全体を落とさない（旧: 例外伝播）
+                entry = {"positive": "", "negative": "", "model": "", "params": {}}
+            entry.update({"file": rel2, "mtime": st2.st_mtime, "size": st2.st_size,
+                          "_k": [st2.st_mtime_ns, st2.st_size], "pv": _PARSE_VERSION})
+            return i2, entry
+        workers = max(2, min(8, (os.cpu_count() or 4) // 3))
+        parsed = 0
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            for i2, entry in ex.map(_parse_one, todo):
+                slots[i2] = entry
+                parsed += 1
+                if parsed % 100 == 0:
+                    # P1/A5: スキャン進捗をWSプッシュ（フロントのポーリング代替）
+                    with _indexes_lock:
+                        if _indexes.get(source) is not None:
+                            _indexes[source]["scanned"] = done + parsed
+                    ws_broadcast({"type": "scan_progress", "source": source,
+                                  "scanned": done + parsed, "total": total})
+    new_entries = [e for e in slots if e is not None]
     with _indexes_lock:
         prev = _indexes.get(source) or {}
         seq = int(prev.get("seq") or 0) + 1
@@ -1960,7 +1990,8 @@ _thumb_locks = [threading.Lock() for _ in range(32)]
 _thumb_warm_lock = threading.Lock()
 _thumb_warm_queue = []
 _thumb_warm_seen = set()
-_thumb_warm_running = False
+_thumb_warm_active = 0        # 稼働中ワーカー数（旧: _thumb_warm_running bool）
+_THUMB_WARM_WORKERS = 4       # サムネイル事前生成の並列数
 
 try:
     from PIL import Image as _PIL_Image, ImageOps as _PIL_ImageOps
@@ -2061,24 +2092,28 @@ def ensure_thumb(source, file, tier=DEFAULT_THUMB_TIER):
 
 
 def _thumb_warm_worker():
-    global _thumb_warm_running
-    while True:
+    """キューから1件ずつサムネイルを生成。空になれば退出し、countersを減らす。
+    旧実装は単一worker＋5ms sleepだった（P3: 最大4並列へ）。"""
+    global _thumb_warm_active
+    try:
+        while True:
+            with _thumb_warm_lock:
+                if not _thumb_warm_queue:
+                    return
+                src, rel, tier = _thumb_warm_queue.pop(0)
+                _thumb_warm_seen.discard((src, rel, tier))
+            try:
+                ensure_thumb(src, rel, tier=tier)
+            except Exception:
+                pass
+    finally:
         with _thumb_warm_lock:
-            if not _thumb_warm_queue:
-                _thumb_warm_running = False
-                return
-            src, rel, tier = _thumb_warm_queue.pop(0)
-            _thumb_warm_seen.discard((src, rel, tier))
-        try:
-            ensure_thumb(src, rel, tier=tier)
-        except Exception:
-            pass
-        time.sleep(0.005)
+            _thumb_warm_active -= 1
 
 
 def _schedule_thumb_warmup(source, entries, tier=DEFAULT_THUMB_TIER):
-    """未生成の WebP サムネイルをバックグラウンドで静かに事前作成する。"""
-    global _thumb_warm_running
+    """未生成の WebP サムネイルをバックグラウンドで静かに事前作成する（並列worker）。"""
+    global _thumb_warm_active
     if _PIL_Image is None or not entries:
         return
     src = source or "comfyui"
@@ -2099,9 +2134,11 @@ def _schedule_thumb_warmup(source, entries, tier=DEFAULT_THUMB_TIER):
                 _thumb_warm_seen.add(key)
                 _thumb_warm_queue.append(key)
                 added += 1
-        if added and not _thumb_warm_running:
-            _thumb_warm_running = True
+        # キューに仕事がある間、上限までworkerを補充起動する
+        while added > 0 and _thumb_warm_active < _THUMB_WARM_WORKERS and _thumb_warm_queue:
+            _thumb_warm_active += 1
             threading.Thread(target=_thumb_warm_worker, daemon=True).start()
+            added -= 1
 
 
 TRASH_DIR = os.path.join(USERDATA, "trash")
