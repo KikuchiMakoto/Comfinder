@@ -603,68 +603,6 @@ async def api_generate(request):
 
 
 
-@PromptServer.instance.routes.get(P + "/api/ba_roster")
-async def api_ba_roster(request):
-    try:
-        return _json(G.ba_roster_info())
-    except Exception as e:
-        return _json({"ok": False, "error": str(e)})
-
-
-@PromptServer.instance.routes.post(P + "/api/ba_random")
-async def api_ba_random(request):
-    try:
-        data = await request.json()
-    except Exception:
-        data = {}
-    data = data or {}
-    recipe = G.get_recipe(data.get("recipe_id") or "base")
-    if recipe is None:
-        return _json({"ok": False, "error": "recipe not found"}, 400)
-    try:
-        count = max(1, min(500, int(data.get("count") or 1)))
-        steps = int(data["steps"]) if data.get("steps") else None
-        width = int(data["width"]) if data.get("width") else None
-        height = int(data["height"]) if data.get("height") else None
-    except Exception:
-        return _json({"ok": False, "error": "invalid numeric field"}, 400)
-    try:
-        draw = G.ba_random_draw(count)
-    except Exception as e:
-        return _json({"ok": False, "error": str(e)}, 500)
-    if not draw.get("ok"):
-        return _json(draw, 400)
-    summary = {"mode_counts": draw["mode_counts"], "pair_stats": draw["pair_stats"],
-               "draws": [{"characters": j["characters"], "group_size": j["group_size"]} for j in draw["jobs"]]}
-    if data.get("dry_run"):
-        summary["ok"] = True
-        summary["dry_run"] = True
-        summary["sample_positive"] = draw["jobs"][0]["positive"] if draw["jobs"] else ""
-        return _json(summary)
-    front = bool(data.get("front"))
-    jobs = list(draw["jobs"])
-    if front:
-        jobs.reverse()
-    ids = []
-    for job in jobs:
-        try:
-            graph = G.build_prompt(recipe, positive=job["positive"], negative=job["negative"],
-                                   seed=job["seed"], steps=steps, width=width, height=height)
-            for node in graph.values():
-                if isinstance(node, dict) and node.get("class_type") == "SaveImage":
-                    (node.get("inputs") or {})["filename_prefix"] = job["filename_prefix"]
-            r = await _submit_prompt(graph, front=front)
-        except Exception as e:
-            return _json({"ok": False, "error": str(e), "submitted": len(ids)}, 400)
-        if not r.get("ok"):
-            return _json({"ok": False, "error": r.get("error"), "node_errors": r.get("node_errors"),
-                          "submitted": len(ids)}, 400)
-        ids.append(r["prompt_id"])
-    summary["ok"] = True
-    summary["submitted"] = len(ids)
-    summary["prompt_ids"] = ids
-    return _json(summary)
-
 @PromptServer.instance.routes.get(P + "/api/prompts")
 async def api_prompts(request):
     try:
