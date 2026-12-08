@@ -33,7 +33,6 @@ def _data_file(name):
 
 _indexes = {}          # source -> {entries: [...], ready: bool, total: int, scanned: int}
 _indexes_lock = threading.Lock()
-_favs = None
 
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp")
 VIDEO_EXTS = (".mp4", ".webm", ".mov", ".mkv", ".avi", ".gif")
@@ -840,14 +839,14 @@ def scan_status(source):
 # 查询
 # ---------------------------------------------------------------------------
 def _fav_set():
-    global _favs
-    if _favs is None:
-        try:
-            with open(os.path.join(USERDATA, "favorites.json"), encoding="utf-8") as f:
-                _favs = set(tuple(x) for x in json.load(f))
-        except Exception:
-            _favs = set()
-    return _favs
+    """お気に入り集合。save_fav と同じ folders.json「默认收藏」を正とする
+    （旧 favorites.json は書き込み側のいないレガシーだった）。"""
+    try:
+        data = load_folders()
+        return {(str(k.get("source", "comfyui")), str(k.get("file", "")))
+                for k in (data.get("默认收藏") or []) if isinstance(k, dict)}
+    except Exception:
+        return set()
 
 
 def save_fav(source, file, on):
