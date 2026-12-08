@@ -3149,8 +3149,30 @@ def folder_contains(source, file):
 # 文件系统浏览（设置里选择目录用，只读）
 # ---------------------------------------------------------------------------
 def list_drives():
+    """フォルダピッカーのルート一覧。Windowsはドライブレター、
+    POSIXはホーム／ComfyUI出力ディレクトリ／ルートを返す（従来は空だった）。"""
     import string
-    return [d + ":\\" for d in string.ascii_uppercase if os.path.exists(d + ":\\")]
+    if os.name == "nt":
+        return [d + ":\\" for d in string.ascii_uppercase if os.path.exists(d + ":\\")]
+    roots = []
+    try:
+        # folder_paths が無い環境（旧 standalone 等）では None → webui_root にフォールバック
+        out = folder_paths.get_output_directory() if folder_paths else None
+        if not out or not os.path.isdir(out):
+            out = webui_outputs_dir()
+        if out and os.path.isdir(out):
+            roots.append(os.path.normpath(out))
+    except Exception:
+        pass
+    try:
+        home = os.path.expanduser("~")
+        if home and os.path.isdir(home) and home not in roots:
+            roots.append(home)
+    except Exception:
+        pass
+    if "/" not in roots:
+        roots.append("/")
+    return roots
 
 
 def list_dir(path):
@@ -3168,6 +3190,7 @@ def list_dir(path):
         "path": path,
         "parent": parent,
         "dirs": [{"name": d,
+                  "path": os.path.join(path, d),
                   "has_outputs": os.path.isdir(os.path.join(path, d, "outputs")),
                   "has_models": os.path.isdir(os.path.join(path, d, "models"))}
                  for d in dirs],

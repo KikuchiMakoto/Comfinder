@@ -5885,7 +5885,7 @@ async function fsEnter(path){
   (r.dirs||[]).forEach(d=>{
     const row = document.createElement("div"); row.className = "fs-row";
     row.innerHTML = `<span class="ic">📁</span><span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">${esc(d.name)}</span>${d.has_outputs?'<span class="tag">${t("hasOutputs")}</span>':''}${d.has_models?'<span class="tag">${t("hasModels")}</span>':''}`;
-    row.onclick = ()=>fsEnter(r.path + "\\" + d.name);
+    row.onclick = ()=>fsEnter(d.path || (r.path.replace(/[\\/]+$/, "") + "/" + d.name));
     box.appendChild(row);
   });
   if(!(r.dirs||[]).length) box.innerHTML = '<div class="empty">' + t("fsEmpty") + '</div>';
