@@ -58,22 +58,12 @@ def load_settings():
     return d
 
 
-def save_settings(webui_root=None, extra=None):
-    """兼容两种调用：save_settings("路径") 或 save_settings({...整包...})"""
-    if isinstance(webui_root, dict):
-        data = dict(webui_root)
-        root = data.pop("webui_root", None)
-    else:
-        root = webui_root
+def save_settings(data=None, extra=None):
+    """設定の保存（整包dict）。旧 webui_root 引数は WebUI ソース廃止に伴い撤去。"""
+    if isinstance(data, str):   # 旧シグネチャ互換の安全網
         data = dict(extra or {})
     cur = load_settings()
-    old_root = cur.get("webui_root", "")   # 代入前に旧値を退避（代入後比較では常にFalseだった）
-    if root is not None:
-        root = str(root).strip()
-        if root and not os.path.isdir(root):
-            return {"ok": False, "error": "フォルダが存在しません: %s" % root}
-        cur["webui_root"] = root
-    for k, v in data.items():
+    for k, v in dict(data or {}).items():
         if v is None:
             continue
         if k == "artist_format":
@@ -81,30 +71,15 @@ def save_settings(webui_root=None, extra=None):
         if k == "scan_mode":
             v = str(v) if str(v) in ("incremental", "full") else "incremental"
         cur[k] = v
+    cur.pop("webui_root", None)   # レガシーキー掃除
     cur["artist_format"] = cur.get("artist_format") or DEFAULT_ARTIST_FORMAT
     os.makedirs(USERDATA, exist_ok=True)
     with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
         json.dump(cur, f, ensure_ascii=False, indent=1)
-    # 仅当 WebUI 目录真正变更时才全量重建（其他设置改动不再触发全量重扫）
-    if root is not None and root != old_root and root:
-        start_scan("webui", force=True)
-    return {"ok": True, "webui_root": cur.get("webui_root", "")}
-
-def webui_outputs_dir():
-    root = load_settings().get("webui_root", "")
-    if root and os.path.isdir(os.path.join(root, "outputs")):
-        return os.path.join(root, "outputs")
-    return None
-
-def webui_models_dir():
-    root = load_settings().get("webui_root", "")
-    p = os.path.join(root, "models", "Stable-diffusion") if root else ""
-    return p if os.path.isdir(p) else None
+    return {"ok": True}
 
 
-# ---------------------------------------------------------------------------
-# PNG metadata 解析
-# ---------------------------------------------------------------------------
+
 def read_png_texts(path):
     texts = {}
     try:
@@ -458,57 +433,7 @@ def _extract_comfyui(prompt, workflow):
 # ---------------------------------------------------------------------------
 # SD WebUI 条目解析（parameters 串）
 # ---------------------------------------------------------------------------
-def _parse_sd_parameters(text):
-    info = {"positive": "", "negative": "", "model": "", "params": {}, "loras": []}
-    if not text:
-        return info
-    lines = text.split("\n")
-    # 定位参数行（包含 Steps: 且包含 Sampler 的最后一行），它不属于提示词
-    param_idx = None
-    for i, l in enumerate(lines):
-        if "Steps:" in l and "Sampler" in l:
-            param_idx = i
-    body = lines[:param_idx] if param_idx is not None else lines
-    # 从提示词正文里分离 positive / negative
-    neg_idx = None
-    for i, l in enumerate(body):
-        if l.startswith("Negative prompt:"):
-            neg_idx = i
-            break
-    if neg_idx is None:
-        pos_lines = body
-    else:
-        pos_lines = body[:neg_idx]
-        neg = body[neg_idx][len("Negative prompt:"):].strip()
-        for l in body[neg_idx + 1:]:
-            if l.strip():
-                neg += " " + l.strip()
-        info["negative"] = neg.strip()
-    info["positive"] = "\n".join(x for x in pos_lines if x.strip()).strip()
-    # 参数行解析（Steps/Sampler/CFG/Seed/Size/Model...）
-    if param_idx is not None:
-        kv = {}
-        for part in lines[param_idx].split(","):
-            if ":" in part:
-                k, v = part.split(":", 1)
-                kv[k.strip().lower()] = v.strip()
-        info["model"] = kv.get("model", "")
-        info["params"] = {
-            "seed": kv.get("seed"), "steps": kv.get("steps"),
-            "sampler": kv.get("sampler"), "cfg": kv.get("cfg scale"),
-            "width": None, "height": None,
-        }
-        m = re.search(r"(\d+)\s*[xX×]\s*(\d+)", kv.get("size", ""))
-        if m:
-            info["params"]["width"] = int(m.group(1))
-            info["params"]["height"] = int(m.group(2))
-    info["loras"] = sorted({x for x in (_norm_lora(y) for y in re.findall(r"<lora:([^:>]+)", info["positive"])) if x})
-    return info
 
-
-# ---------------------------------------------------------------------------
-# 索引构建（增量）
-# ---------------------------------------------------------------------------
 def _index_file(source):
     return os.path.join(INDEX_DIR, source + "_index.json")
 
@@ -618,7 +543,7 @@ def _scan_directory(source, root, parser, exts=IMAGE_EXTS):
 
 
 def _scan_directory_impl(source, root, parser, exts=IMAGE_EXTS):
-    """source: comfyui|webui|video；parser(path)->entry 增量更新；exts 决定扫描的文件扩展名
+    """source: comfyui|video；parser(path)->entry 增量更新；exts 决定扫描的文件扩展名
     解析器版本：每次解析逻辑变更 +1，旧条目（pv 不一致）在下次增量扫描时自动重解析一次。
     busy=True 表示后台仍在扫（前端据此判断"重建尚未结束"，避免过早用旧数据渲染）。"""
     cached = _load_cached_index(source) or []
@@ -730,11 +655,6 @@ def _parser_comfyui(fp):
     return info
 
 
-def _parser_webui(fp):
-    texts = read_png_texts(fp)
-    return _parse_sd_parameters(texts.get("parameters") or texts.get("Description") or "")
-
-
 def _parser_video(fp):
     """视频条目：关联同名 png 提取元数据（如 output/video/ComfyUI_00001_.mp4 ↔ output/ComfyUI_00001_.png）。
     视频文件本身不含 workflow/prompt，部分元数据来自同名 png 的提示词/模型/参数。"""
@@ -787,14 +707,10 @@ def start_scan(source, force=False, refresh=False):
                 root = vdir
             else:
                 root = folder_paths.get_output_directory()
-        if not root:
-            root = webui_outputs_dir()
         parser = _parser_video
         exts = VIDEO_EXTS
     else:
-        root = webui_outputs_dir()
-        parser = _parser_webui
-        exts = IMAGE_EXTS
+        return {"ok": False, "error": "不明なソースです: %s" % source}
     if not root:
         return {"ok": False, "error": "ソースフォルダを利用できません"}
     if force:
@@ -1937,21 +1853,15 @@ def _lora_disk_map(source):
 
 
 def _lora_roots(source):
-    """返回应扫描的 LoRA 根目录列表。
-    - comfyui：仅 ComfyUI 自己的 models/loras（不扫 extra_model_paths 挂载进来的 webui 路径）
-    - webui：SD WebUI 的 models/Lora"""
-    if source == "comfyui":
-        if folder_paths is not None:
-            try:
-                mdir = folder_paths.models_dir
-                if mdir:
-                    return [os.path.join(mdir, "loras")]
-            except Exception:
-                pass
-        return []
-    else:
-        root = os.path.join(load_settings().get("webui_root", ""), "models", "Lora")
-        return [root] if os.path.isdir(root) else []
+    """返回应扫描的 LoRA 根目录列表（comfyui のみ。WebUI ソースは廃止）。"""
+    if folder_paths is not None:
+        try:
+            mdir = folder_paths.models_dir
+            if mdir:
+                return [os.path.join(mdir, "loras")]
+        except Exception:
+            pass
+    return []
 
 
 def stats():
@@ -1972,10 +1882,8 @@ def image_path(source, file):
         if folder_paths and folder_paths.get_output_directory():
             vdir = os.path.join(folder_paths.get_output_directory(), "video")
             root = vdir if os.path.isdir(vdir) else folder_paths.get_output_directory()
-        if not root:
-            root = webui_outputs_dir()
     else:
-        root = webui_outputs_dir()
+        root = None   # 不明ソース（旧webui等）は未検出扱い
     if not root:
         return None
     safe = os.path.normpath(file)
@@ -2257,12 +2165,9 @@ def restore_image(source, file, trash_rel="", prev_rating=None, prev_folders=Non
         if folder_paths and folder_paths.get_output_directory():
             vdir = os.path.join(folder_paths.get_output_directory(), "video")
             root = vdir if os.path.isdir(vdir) else folder_paths.get_output_directory()
-        if not root:
-            root = webui_outputs_dir()
         parser = _parser_video
     else:
-        root = webui_outputs_dir()
-        parser = _parser_webui
+        return {"ok": False, "error": "不明なソースです: %s" % source}
     if not root:
         return {"ok": False, "error": "ソースフォルダを利用できません"}
     norm_root = os.path.normpath(root)
@@ -3034,7 +2939,7 @@ def folder_images(name, source=""):
     data = load_folders()
     items = data.get(name, [])
     by_source = {}
-    for src in ("comfyui", "webui"):
+    for src in ("comfyui",):
         entries, ready = get_index(src)
         if ready:
             by_source[src] = {e.get("file"): e for e in entries}
@@ -3142,7 +3047,7 @@ def artist_covers(names):
     out = {}
     if not want:
         return out
-    for src in ("comfyui", "webui"):
+    for src in ("comfyui",):
         try:
             for a in _artist_entries(src):
                 k = a.get("key")
@@ -3181,10 +3086,7 @@ def list_drives():
         return [d + ":\\" for d in string.ascii_uppercase if os.path.exists(d + ":\\")]
     roots = []
     try:
-        # folder_paths が無い環境（旧 standalone 等）では None → webui_root にフォールバック
         out = folder_paths.get_output_directory() if folder_paths else None
-        if not out or not os.path.isdir(out):
-            out = webui_outputs_dir()
         if out and os.path.isdir(out):
             roots.append(os.path.normpath(out))
     except Exception:

@@ -22,18 +22,14 @@ class ComfinderOpener:
 
     @classmethod
     def INPUT_TYPES(cls):
-        return {
-            "required": {
-                "webui_url": ("STRING", {"default": ""}),
-            }
-        }
+        return {"required": {}}
 
     RETURN_TYPES = ()
     FUNCTION = "noop"
     OUTPUT_NODE = True
     CATEGORY = "Comfinder"
 
-    def noop(self, webui_url):
+    def noop(self):
         return ()
 
 
@@ -266,9 +262,7 @@ async def api_chains_delete(request):
 @PromptServer.instance.routes.get(P + "/api/settings")
 async def api_settings(request):
     s = G.load_settings()
-    return _json({"webui_root": s.get("webui_root", ""),
-                  "configured": bool(s.get("webui_root")),
-                  "artist_format": s.get("artist_format") or G.DEFAULT_ARTIST_FORMAT,
+    return _json({"artist_format": s.get("artist_format") or G.DEFAULT_ARTIST_FORMAT,
                   "scan_mode": s.get("scan_mode") or "incremental"})
 
 
@@ -730,7 +724,6 @@ async def api_scan(request):
 async def api_status(request):
     return _json({
         "comfyui": G.scan_status("comfyui"),
-        "webui": G.scan_status("webui"),
         "video": G.scan_status("video"),
         "settings": G.load_settings(),
     })
